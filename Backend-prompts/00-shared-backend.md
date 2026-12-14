@@ -59,6 +59,7 @@ llm = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -102,11 +103,30 @@ volumes:
 
 ```python
 # app/main.py
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.router import api_router
 
-app = FastAPI(title="NOC Incident Commander")
+from app.api.router import api_router
+from app.database import engine
+from app.models import Base
+import app.models.topology  # noqa: F401 — register models with Base
+import app.models.alarm  # noqa: F401
+# Each dev adds their model import here so tables are created:
+# import app.models.incident  # noqa: F401 — Sarvesh
+# import app.models.copilot   # noqa: F401 — Pradyumna
+# import app.models.scenario  # noqa: F401 — Aditya
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield
+
+
+app = FastAPI(title="NOC Incident Commander", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -118,6 +138,8 @@ app.add_middleware(
 
 app.include_router(api_router, prefix="/api")
 ```
+
+**Important:** Each dev MUST add their model import to `main.py` (the `import app.models.<feature>` lines) so SQLAlchemy registers their tables with `Base.metadata.create_all`.
 
 ```python
 # app/api/router.py
@@ -158,14 +180,13 @@ async def get_db():
 
 ```python
 # app/config.py
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env")
+
     database_url: str = "postgresql+asyncpg://noc:noc_dev@localhost:5432/noc"
     portkey_api_key: str = ""
-
-    class Config:
-        env_file = ".env"
 
 settings = Settings()
 ```
@@ -174,6 +195,11 @@ settings = Settings()
 
 ### Test fixtures (shared conftest.py)
 
+**Important:** The test database `noc_test` must exist. Run once before tests:
+```bash
+docker exec docker-db-1 psql -U noc -c "CREATE DATABASE noc_test;"
+```
+
 ```python
 # tests/conftest.py
 import pytest
@@ -181,15 +207,26 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from app.main import app
 from app.database import get_db
+from app.models import Base
 
 TEST_DB_URL = "postgresql+asyncpg://noc:noc_dev@localhost:5432/noc_test"
 
 @pytest.fixture
-async def db_session():
+async def db_engine():
     engine = create_async_engine(TEST_DB_URL)
-    session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield engine
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+    await engine.dispose()
+
+@pytest.fixture
+async def db_session(db_engine):
+    session_maker = async_sessionmaker(db_engine, class_=AsyncSession, expire_on_commit=False)
     async with session_maker() as session:
         yield session
+        await session.rollback()
 
 @pytest.fixture
 async def client(db_session):
@@ -197,10 +234,18 @@ async def client(db_session):
         yield db_session
     app.dependency_overrides[get_db] = override_get_db
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+    async with AsyncClient(
+        transport=transport, base_url="http://test", follow_redirects=True,
+    ) as ac:
         yield ac
     app.dependency_overrides.clear()
 ```
+
+Key details:
+- `db_engine` creates/drops all tables per test (clean slate)
+- `db_session` rolls back after each test
+- `follow_redirects=True` on AsyncClient — without this, FastAPI's trailing-slash redirects cause 307 instead of the expected status code
+- `asyncio_default_fixture_loop_scope = "function"` in pyproject.toml prevents scope mismatch errors with pytest-asyncio
 
 ### Test file structure
 
@@ -308,3 +353,9 @@ ANTHROPIC_API_KEY=<key>         # Only needed for Feature C (Pradyumna)
 ```
 
 Secrets go in `.env` (gitignored). Never commit secrets.
+
+## Git rules
+
+**Claude Code MUST NOT make git commits, pushes, or any git write operations.**
+All git operations are handled by the developer manually. Claude Code writes
+code and runs tests only.
