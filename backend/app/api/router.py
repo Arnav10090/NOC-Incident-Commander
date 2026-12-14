@@ -10,12 +10,12 @@ api_router = APIRouter()
 async def health_check():
     return {"status": "ok"}
 
-# Arnav's routers — added during Feature A implementation
-# from app.api.topology import router as topology_router
-# from app.api.alarms import router as alarms_router
-# from app.api.ws import router as ws_router
-# from app.api.metrics import router as metrics_router
-# api_router.include_router(topology_router, prefix="/topology", tags=["topology"])
-# api_router.include_router(alarms_router, prefix="/alarms", tags=["alarms"])
-# api_router.include_router(ws_router, prefix="/ws", tags=["websocket"])
-# api_router.include_router(metrics_router, prefix="/metrics", tags=["metrics"])
+from app.api.topology import router as topology_router
+from app.api.alarms import router as alarms_router
+from app.api.metrics import router as metrics_router
+from app.api.ws import router as ws_router
+
+api_router.include_router(topology_router, prefix="/topology", tags=["topology"])
+api_router.include_router(alarms_router, prefix="/alarms", tags=["alarms"])
+api_router.include_router(metrics_router, prefix="/metrics", tags=["metrics"])
+api_router.include_router(ws_router, prefix="/ws", tags=["websocket"])

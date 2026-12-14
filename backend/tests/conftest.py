@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.database import get_db
 from app.main import app
 from app.models import Base
+from app.services.alarm_processor import alarm_processor
 
 TEST_DB_URL = "postgresql+asyncpg://noc:noc_dev@localhost:5432/noc_test"
 
@@ -37,7 +38,9 @@ async def client(db_session):
         yield db_session
 
     app.dependency_overrides[get_db] = override_get_db
+    alarm_processor._recent_alarms.clear()
+    alarm_processor._flap_tracker.clear()
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+    async with AsyncClient(transport=transport, base_url="http://test", follow_redirects=True) as ac:
         yield ac
     app.dependency_overrides.clear()
