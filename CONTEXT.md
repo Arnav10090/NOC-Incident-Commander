@@ -1312,7 +1312,31 @@ def run_scenario(scenario: Scenario, topology: nx.Graph) -> ScenarioResult:
 - CSS variables: `--kebab-case`
 - File names: `kebab-case.ts` for utils, `PascalCase.tsx` for components
 
-### Git
+### Git — Branching strategy
+
+```
+main
+ └── integration
+      ├── dev/arnav
+      ├── dev/sarvesh
+      ├── dev/pradyumna
+      └── dev/aditya
+```
+
+- **Each dev works on their `dev/<name>` branch** — never commit directly
+  to `integration` or `main`
+- Devs may create sub-branches off their own branch for individual tasks
+  (e.g., `dev/arnav/topology-api`), then merge back into `dev/arnav`
+- **Merge direction:** `dev/<name>` → `integration` → `main`
+- When merging into `integration`, resolve any conflicts on your dev branch
+  first by merging `integration` into `dev/<name>`, fixing conflicts, then
+  merging `dev/<name>` into `integration`
+- Before starting work, always pull latest:
+  ```bash
+  git checkout dev/<your-name>
+  git pull origin dev/<your-name>
+  git merge origin/integration    # get other devs' merged work
+  ```
 - Each dev works on their own files — merge conflicts should be near-zero
 - Commit frequently with descriptive messages
 - Shared files (`App.tsx`, `api.ts`, `router.py`): only add at the end
