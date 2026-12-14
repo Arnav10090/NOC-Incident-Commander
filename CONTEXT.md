@@ -11,9 +11,9 @@
 
 > ### How this workflow works
 >
-> **Claude Code does ALL the work** — coding, testing, updating this file,
-> and committing. The developer only runs git commands that Claude Code
-> prints in chat.
+> **Claude Code does the coding and testing.** The developer handles ALL
+> git operations (commits, pushes, merges). Claude Code MUST NOT run
+> `git commit`, `git push`, or any other git write commands.
 >
 > ### When you START a feature (Claude Code instructions)
 >
@@ -53,37 +53,40 @@
 >    gotchas, things that didn't work as expected)
 > 4. If backend work revealed frontend changes needed, update your
 >    frontend prompt file in `Frontend-prompts/`
-> 5. Commit all code AND the updated CONTEXT.md
-> 6. **Print these exact commands in chat** for the developer to run:
->    ```
->    git push origin main
->    ```
->    And tell the next developer to run:
->    ```
->    git pull origin main
->    ```
->    before starting their Claude Code session.
+> 5. Tell the developer to commit all code AND the updated CONTEXT.md
+> 6. Tell the developer to push their branch and remind the next
+>    developer to pull before starting their Claude Code session.
 >
 > ### When you FINISH a feature's FRONTEND (Claude Code instructions)
 >
 > 1. Check all remaining boxes for your feature below
 > 2. Update "Schema deviations" if any new deviations arose
-> 3. Commit all code AND the updated CONTEXT.md
-> 4. Push and sync as above
+> 3. Tell the developer to commit all code AND the updated CONTEXT.md
+> 4. Tell the developer to push and sync as above
 
 ### Feature A — Topology & Live Monitoring (Arnav)
-- [ ] Backend complete (topology API, alarm API, WebSocket, metrics)
+- [x] Backend complete (topology API, alarm API, WebSocket, metrics)
 - [ ] Frontend complete (War Room screen)
 - [ ] Shared components exported (TopologyGraph, Badge, KpiCard, AppShell)
 - [ ] Shared hooks exported (useWebSocket, useTopology, useAlarms)
 - [ ] API client functions added to `api.ts` (topologyApi, alarmsApi, metricsApi)
 - [ ] Types created in `src/types/topology.ts` and `src/types/alarm.ts`
-- [ ] Docker Compose working (FastAPI + PostgreSQL + Vite dev server)
-- [ ] Tests passing
+- [x] Docker Compose working (FastAPI + PostgreSQL + Vite dev server)
+- [x] Tests passing
 
-**Schema deviations from CONTEXT.md:** _(none yet — list any added/changed/removed fields here)_
+**Schema deviations from CONTEXT.md:**
+- Added `AlarmCreate` Pydantic schema (not in original contract) for alarm ingestion request body
+- Added `POST /api/topology/generate` endpoint (in backend prompt, not in CONTEXT.md endpoints list)
+- `metadata` column in DeviceModel uses Python attribute name `metadata_` to avoid SQLAlchemy reserved name conflict; JSON key is still `metadata`
+- `topology_generator.py` exposes `get_current_graph()` for in-memory NetworkX graph access
 
-**Notes for Sarvesh:** _(e.g., "TopologyGraph accepts an extra `fitView` prop not in the original contract")_
+**Notes for Sarvesh:**
+- `schema_to_topology()` in `app.services.topology_generator` converts API Topology to NetworkX graph
+- `alarm_processor` is a singleton at `app.services.alarm_processor.alarm_processor` — it holds WebSocket connections and dedup state
+- AlarmProcessor constructor accepts configurable thresholds (`storm_alarm_threshold`, `storm_device_threshold`, etc.)
+- `get_current_graph()` from `app.api.topology` returns the in-memory NetworkX graph (populated after `/api/topology/generate`)
+- Test database is `noc_test` — run `docker exec docker-db-1 psql -U noc -c "CREATE DATABASE noc_test;"` before tests
+- 43 tests passing across 4 test files
 
 ---
 
