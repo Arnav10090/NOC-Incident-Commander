@@ -1,0 +1,27 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: noc
+      POSTGRES_USER: noc
+      POSTGRES_PASSWORD: noc_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build: ../backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://noc:noc_dev@db:5432/noc
+      PORTKEY_API_KEY: ${PORTKEY_API_KEY:-}
+    volumes:
+      - ../backend:/code
+    depends_on:
+      - db
+
+volumes:
+  pgdata:
