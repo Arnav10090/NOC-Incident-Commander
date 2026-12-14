@@ -1,0 +1,678 @@
+{
+	"info": {
+		"name": "NOC Incident Commander - Feature A",
+		"description": "Feature A backend API: topology generation, alarm ingestion, storm detection, WebSocket streaming, and dashboard metrics.\n\nRun requests in order: Health > Topology > Alarms > Storms > Metrics.\n\nWebSocket endpoints (/api/ws/alarms, /api/ws/metrics) are documented but cannot be tested via collection runner.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8000/api"
+		},
+		{
+			"key": "alarm_id",
+			"value": "",
+			"description": "Captured from Create Alarm response"
+		},
+		{
+			"key": "device_id",
+			"value": "CR-01"
+		}
+	],
+	"item": [
+		{
+			"name": "Health",
+			"item": [
+				{
+					"name": "Health Check",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/health",
+							"host": ["{{base_url}}"],
+							"path": ["health"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Body has status ok', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.status).to.eql('ok');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Topology",
+			"item": [
+				{
+					"name": "Generate Topology",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/topology/generate",
+							"host": ["{{base_url}}"],
+							"path": ["topology", "generate"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has devices and links arrays', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('devices').that.is.an('array');",
+									"    pm.expect(json).to.have.property('links').that.is.an('array');",
+									"});",
+									"",
+									"pm.test('Devices array is non-empty', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.devices.length).to.be.above(0);",
+									"});",
+									"",
+									"pm.test('Links array is non-empty', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.links.length).to.be.above(0);",
+									"});",
+									"",
+									"pm.test('Devices have required fields', function () {",
+									"    var device = pm.response.json().devices[0];",
+									"    pm.expect(device).to.have.all.keys('id', 'name', 'type', 'status', 'x', 'y', 'metadata');",
+									"});",
+									"",
+									"pm.test('Contains expected device types', function () {",
+									"    var types = pm.response.json().devices.map(d => d.type);",
+									"    pm.expect(types).to.include('router');",
+									"    pm.expect(types).to.include('switch');",
+									"    pm.expect(types).to.include('server');",
+									"    pm.expect(types).to.include('olt');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Full Topology",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/topology/",
+							"host": ["{{base_url}}"],
+							"path": ["topology", ""]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response is a Topology object', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('devices').that.is.an('array');",
+									"    pm.expect(json).to.have.property('links').that.is.an('array');",
+									"    pm.expect(json.devices.length).to.be.above(0);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Device by ID",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/topology/devices/{{device_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["topology", "devices", "{{device_id}}"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Device has correct ID', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.id).to.eql(pm.collectionVariables.get('device_id'));",
+									"});",
+									"",
+									"pm.test('Device is a router', function () {",
+									"    pm.expect(pm.response.json().type).to.eql('router');",
+									"});",
+									"",
+									"pm.test('Device has all required fields', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.all.keys('id', 'name', 'type', 'status', 'x', 'y', 'metadata');",
+									"    pm.expect(json.status).to.eql('healthy');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Device - Not Found",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/topology/devices/nonexistent",
+							"host": ["{{base_url}}"],
+							"path": ["topology", "devices", "nonexistent"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Error detail present', function () {",
+									"    pm.expect(pm.response.json().detail).to.be.a('string');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Subgraph",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/topology/subgraph?center={{device_id}}&hops=2",
+							"host": ["{{base_url}}"],
+							"path": ["topology", "subgraph"],
+							"query": [
+								{ "key": "center", "value": "{{device_id}}" },
+								{ "key": "hops", "value": "2" }
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Subgraph is a Topology', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('devices').that.is.an('array');",
+									"    pm.expect(json).to.have.property('links').that.is.an('array');",
+									"});",
+									"",
+									"pm.test('Center device is in subgraph', function () {",
+									"    var ids = pm.response.json().devices.map(d => d.id);",
+									"    pm.expect(ids).to.include(pm.collectionVariables.get('device_id'));",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Subgraph - Center Not Found",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/topology/subgraph?center=nonexistent&hops=2",
+							"host": ["{{base_url}}"],
+							"path": ["topology", "subgraph"],
+							"query": [
+								{ "key": "center", "value": "nonexistent" },
+								{ "key": "hops", "value": "2" }
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Alarms",
+			"item": [
+				{
+					"name": "Create Alarm",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms/",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", ""]
+						},
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"device_id\": \"CR-01\",\n    \"alarm_type\": \"link_down\",\n    \"severity\": \"critical\",\n    \"description\": \"Link failure on port 1\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201 Created', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Alarm has required fields', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.all.keys('id', 'device_id', 'alarm_type', 'severity', 'timestamp', 'cleared', 'description');",
+									"});",
+									"",
+									"pm.test('Alarm fields match request', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.device_id).to.eql('CR-01');",
+									"    pm.expect(json.alarm_type).to.eql('link_down');",
+									"    pm.expect(json.severity).to.eql('critical');",
+									"    pm.expect(json.cleared).to.eql(false);",
+									"});",
+									"",
+									"// Capture alarm_id for later requests",
+									"if (pm.response.code === 201) {",
+									"    pm.collectionVariables.set('alarm_id', pm.response.json().id);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create Alarm - Dedup (same body within 60s)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms/",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", ""]
+						},
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"device_id\": \"CR-01\",\n    \"alarm_type\": \"link_down\",\n    \"severity\": \"critical\",\n    \"description\": \"Link failure on port 1\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200 (deduped, not 201)', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Returns the existing alarm', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.device_id).to.eql('CR-01');",
+									"    pm.expect(json.alarm_type).to.eql('link_down');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create Alarm - Different Type",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms/",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", ""]
+						},
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"device_id\": \"CR-02\",\n    \"alarm_type\": \"high_cpu\",\n    \"severity\": \"major\",\n    \"description\": \"CPU utilization above 90%\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201 (different alarm type, not deduped)', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Alarm type is high_cpu', function () {",
+									"    pm.expect(pm.response.json().alarm_type).to.eql('high_cpu');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "List Alarms",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/alarms/",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", ""]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response is an array', function () {",
+									"    pm.expect(pm.response.json()).to.be.an('array');",
+									"});",
+									"",
+									"pm.test('At least one alarm exists', function () {",
+									"    pm.expect(pm.response.json().length).to.be.above(0);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "List Alarms - Filter by Severity",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/alarms/?severity=critical",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", ""],
+							"query": [
+								{ "key": "severity", "value": "critical" }
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('All returned alarms are critical', function () {",
+									"    var alarms = pm.response.json();",
+									"    alarms.forEach(function (alarm) {",
+									"        pm.expect(alarm.severity).to.eql('critical');",
+									"    });",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "List Alarms - Filter by Device ID",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/alarms/?device_id=CR-01",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", ""],
+							"query": [
+								{ "key": "device_id", "value": "CR-01" }
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('All returned alarms are for CR-01', function () {",
+									"    var alarms = pm.response.json();",
+									"    alarms.forEach(function (alarm) {",
+									"        pm.expect(alarm.device_id).to.eql('CR-01');",
+									"    });",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Clear Alarm",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms/{{alarm_id}}/clear",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", "{{alarm_id}}", "clear"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Alarm is cleared', function () {",
+									"    pm.expect(pm.response.json().cleared).to.eql(true);",
+									"});",
+									"",
+									"pm.test('Alarm ID matches', function () {",
+									"    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('alarm_id'));",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Clear Alarm - Not Found",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms/nonexistent/clear",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", "nonexistent", "clear"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Error detail present', function () {",
+									"    pm.expect(pm.response.json().detail).to.be.a('string');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Storms",
+			"item": [
+				{
+					"name": "List Storms",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/alarms/storms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", "storms"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response is an array', function () {",
+									"    pm.expect(pm.response.json()).to.be.an('array');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Storm - Not Found",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/alarms/storms/nonexistent",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", "storms", "nonexistent"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Error detail present', function () {",
+									"    pm.expect(pm.response.json().detail).to.be.a('string');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Metrics",
+			"item": [
+				{
+					"name": "Dashboard Metrics",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/metrics/dashboard",
+							"host": ["{{base_url}}"],
+							"path": ["metrics", "dashboard"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Has all DashboardMetrics fields', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.all.keys(",
+									"        'active_storms', 'total_alarms', 'affected_devices',",
+									"        'alarm_rate', 'alarm_rate_history', 'mean_duration_seconds'",
+									"    );",
+									"});",
+									"",
+									"pm.test('Numeric fields are numbers', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.active_storms).to.be.a('number');",
+									"    pm.expect(json.total_alarms).to.be.a('number');",
+									"    pm.expect(json.affected_devices).to.be.a('number');",
+									"    pm.expect(json.alarm_rate).to.be.a('number');",
+									"    pm.expect(json.mean_duration_seconds).to.be.a('number');",
+									"});",
+									"",
+									"pm.test('alarm_rate_history is an array', function () {",
+									"    pm.expect(pm.response.json().alarm_rate_history).to.be.an('array');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}
