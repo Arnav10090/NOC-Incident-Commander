@@ -1,0 +1,914 @@
+{
+	"info": {
+		"name": "NOC Incident Commander - Feature C (AI Copilot & Automation)",
+		"description": "Feature C backend API: AI-powered explanation generation, severity assessment, ServiceNow ticket drafting, runbook retrieval, and chat follow-ups.\n\nPrerequisites: Features A and B must be running (topology generated, alarms injected, storm detected, incident created).\n\nRun requests in order:\n1. Setup — Generate topology, inject alarms, capture storm, create incident (Feature A + B endpoints)\n2. Explain — Generate AI explanation of root-cause analysis\n3. Severity — Get P1-P4 severity assessment\n4. Ticket — Draft a ServiceNow incident ticket\n5. Runbooks — Retrieve relevant runbook procedures\n6. Chat — Follow-up Q&A about the incident\n7. Error Handling — 404 and 422 responses\n\nNote: When PORTKEY_API_KEY is not configured, all LLM endpoints return deterministic mock responses with model='mock'.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8000/api"
+		},
+		{
+			"key": "storm_id",
+			"value": "",
+			"description": "Captured from storm detection after alarm injection"
+		},
+		{
+			"key": "incident_id",
+			"value": "",
+			"description": "Captured from Create Incident response"
+		}
+	],
+	"item": [
+		{
+			"name": "1. Setup (Feature A + B prerequisites)",
+			"description": "Generate topology, inject alarms to create a storm, then create an incident. These call Feature A and B endpoints to set up the data that Feature C needs.",
+			"item": [
+				{
+					"name": "Generate Topology",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/topology/generate",
+							"host": ["{{base_url}}"],
+							"path": ["topology", "generate"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Has devices and links', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.devices).to.be.an('array').with.length.above(0);",
+									"    pm.expect(json.links).to.be.an('array').with.length.above(0);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 1 (AGG-01 link_down critical)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-01\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 2 (AGG-02 link_down critical)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-02\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 3 (AGG-03 link_down critical)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-03\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 4 (AGG-04 link_down critical)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-04\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 5 (AGG-05 link_down critical)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-05\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 6 (AGG-06 link_down critical)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-06\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Storms (capture storm_id)",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/alarms/storms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", "storms"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('At least one storm detected', function () {",
+									"    var storms = pm.response.json();",
+									"    pm.expect(storms).to.be.an('array').with.length.above(0);",
+									"});",
+									"",
+									"var storm = pm.response.json()[0];",
+									"pm.collectionVariables.set('storm_id', storm.id);",
+									"console.log('Captured storm_id:', storm.id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create Incident from Storm",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/incidents",
+							"host": ["{{base_url}}"],
+							"path": ["incidents"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"storm_id\": \"{{storm_id}}\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201 Created', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"var json = pm.response.json();",
+									"pm.collectionVariables.set('incident_id', json.id);",
+									"console.log('Captured incident_id:', json.id);",
+									"",
+									"pm.test('Has candidates', function () {",
+									"    pm.expect(json.candidates).to.be.an('array').with.length.above(0);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "2. Explain",
+			"description": "Generate an AI-powered explanation of the root-cause analysis results.",
+			"item": [
+				{
+					"name": "Generate Explanation",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/copilot/explain/{{incident_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "explain", "{{incident_id}}"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Explanation Generated",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"incident_id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n  \"text\": \"## Root Cause Analysis\\n\\nThe analysis identified **AGG-01** (AGG-01) as the most likely root cause with a confidence of 40%.\\n\\n### Evidence\\n\\n- **Device:** AGG-01 (switch)\\n- **Score:** 0.40\\n- **Alarm storm:** 6 alarms across 6 devices\\n- **Signal breakdown:** coverage=0.17, direct_evidence=1.00, time_first=1.00\\n\\nThe device showed direct alarm evidence and was the earliest to alarm, with high topology coverage of the affected area.\",\n  \"sources\": [\"topology:AGG-01\", \"topology:AGG-02\", \"topology:CR-01\"],\n  \"model\": \"mock\",\n  \"latency_ms\": 2\n}"
+						},
+						{
+							"name": "404 — Incident Not Found",
+							"status": "Not Found",
+							"code": 404,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"detail\": \"Incident not found\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var json = pm.response.json();",
+									"",
+									"pm.test('Has incident_id matching request', function () {",
+									"    pm.expect(json.incident_id).to.eql(pm.collectionVariables.get('incident_id'));",
+									"});",
+									"",
+									"pm.test('Has non-empty text', function () {",
+									"    pm.expect(json.text).to.be.a('string').with.length.above(0);",
+									"});",
+									"",
+									"pm.test('Has sources array', function () {",
+									"    pm.expect(json.sources).to.be.an('array');",
+									"});",
+									"",
+									"pm.test('Has model name', function () {",
+									"    pm.expect(json.model).to.be.a('string').with.length.above(0);",
+									"});",
+									"",
+									"pm.test('Has latency_ms as integer', function () {",
+									"    pm.expect(json.latency_ms).to.be.a('number');",
+									"    pm.expect(Number.isInteger(json.latency_ms)).to.be.true;",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Explain — Nonexistent Incident (404)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/copilot/explain/nonexistent-id",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "explain", "nonexistent-id"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Has detail message', function () {",
+									"    pm.expect(pm.response.json().detail).to.include('not found');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "3. Severity Assessment",
+			"description": "Get an AI-powered severity assessment (P1-P4) with reasoning.",
+			"item": [
+				{
+					"name": "Assess Severity",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/copilot/severity/{{incident_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "severity", "{{incident_id}}"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Severity Assessed",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"incident_id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n  \"severity\": \"P2\",\n  \"reasoning\": \"P2: Significant impact with 6 critical alarms across 6 affected devices.\",\n  \"model\": \"mock\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var json = pm.response.json();",
+									"",
+									"pm.test('Has incident_id matching request', function () {",
+									"    pm.expect(json.incident_id).to.eql(pm.collectionVariables.get('incident_id'));",
+									"});",
+									"",
+									"pm.test('Severity is P1-P4', function () {",
+									"    pm.expect(json.severity).to.be.oneOf(['P1', 'P2', 'P3', 'P4']);",
+									"});",
+									"",
+									"pm.test('Has non-empty reasoning', function () {",
+									"    pm.expect(json.reasoning).to.be.a('string').with.length.above(0);",
+									"});",
+									"",
+									"pm.test('Has model name', function () {",
+									"    pm.expect(json.model).to.be.a('string').with.length.above(0);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Severity — Nonexistent Incident (404)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/copilot/severity/nonexistent-id",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "severity", "nonexistent-id"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "4. Ticket Draft",
+			"description": "Generate a ServiceNow-format ticket draft with impact, urgency, affected CIs, and recommended actions.",
+			"item": [
+				{
+					"name": "Draft Ticket",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/copilot/ticket/{{incident_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "ticket", "{{incident_id}}"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Ticket Drafted",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"title\": \"Switch failure on AGG-01 (AGG-01)\",\n  \"description\": \"Root cause analysis identified AGG-01 (AGG-01) as the primary failure point. 6 alarms were generated across 6 devices. Severity assessed as P2.\",\n  \"impact\": \"1-High\",\n  \"urgency\": \"2-Medium\",\n  \"affected_cis\": [\"AGG-01\", \"AGG-02\", \"AGG-03\", \"AGG-04\", \"AGG-05\", \"AGG-06\"],\n  \"recommended_actions\": [\n    \"Investigate AGG-01 (AGG-01) for hardware/software failure\",\n    \"Check redundancy and failover status\",\n    \"Review recent configuration changes\",\n    \"Monitor for alarm recurrence after resolution\"\n  ]\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var json = pm.response.json();",
+									"",
+									"pm.test('Has non-empty title', function () {",
+									"    pm.expect(json.title).to.be.a('string').with.length.above(0);",
+									"});",
+									"",
+									"pm.test('Has non-empty description', function () {",
+									"    pm.expect(json.description).to.be.a('string').with.length.above(0);",
+									"});",
+									"",
+									"pm.test('Impact is valid', function () {",
+									"    pm.expect(json.impact).to.be.oneOf(['1-High', '2-Medium', '3-Low']);",
+									"});",
+									"",
+									"pm.test('Urgency is valid', function () {",
+									"    pm.expect(json.urgency).to.be.oneOf(['1-High', '2-Medium', '3-Low']);",
+									"});",
+									"",
+									"pm.test('Has non-empty affected_cis list', function () {",
+									"    pm.expect(json.affected_cis).to.be.an('array').with.length.above(0);",
+									"});",
+									"",
+									"pm.test('Has non-empty recommended_actions list', function () {",
+									"    pm.expect(json.recommended_actions).to.be.an('array').with.length.above(0);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Ticket — Nonexistent Incident (404)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/copilot/ticket/nonexistent-id",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "ticket", "nonexistent-id"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "5. Runbook Retrieval",
+			"description": "Retrieve relevant runbook procedures via keyword similarity search. Does not require an incident — searches by device type and fault type.",
+			"item": [
+				{
+					"name": "Search Runbooks (router + down)",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/copilot/runbooks?device_type=router&fault_type=down",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "runbooks"],
+							"query": [
+								{"key": "device_type", "value": "router"},
+								{"key": "fault_type", "value": "down"}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Runbooks Found",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "[\n  {\n    \"title\": \"Core Router Failover Procedure\",\n    \"excerpt\": \"Core router hardware failure, power supply failure, or software crash causing complete device outage. May also result from a fiber cut on all uplinks.\",\n    \"relevance_score\": 1.0,\n    \"source\": \"core-router-failover.md\"\n  },\n  {\n    \"title\": \"Link Flap Troubleshooting\",\n    \"excerpt\": \"Faulty SFP transceiver, damaged fiber cable, dirty fiber connector, or auto-negotiation mismatch between connected devices.\",\n    \"relevance_score\": 0.15,\n    \"source\": \"link-flap-troubleshoot.md\"\n  }\n]"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var json = pm.response.json();",
+									"",
+									"pm.test('Returns an array with results', function () {",
+									"    pm.expect(json).to.be.an('array').with.length.above(0);",
+									"});",
+									"",
+									"pm.test('Each result has required fields', function () {",
+									"    json.forEach(function (item) {",
+									"        pm.expect(item.title).to.be.a('string').with.length.above(0);",
+									"        pm.expect(item.excerpt).to.be.a('string').with.length.above(0);",
+									"        pm.expect(item.relevance_score).to.be.a('number');",
+									"        pm.expect(item.relevance_score).to.be.at.least(0).and.at.most(1);",
+									"        pm.expect(item.source).to.be.a('string').with.length.above(0);",
+									"    });",
+									"});",
+									"",
+									"pm.test('Results sorted by relevance descending', function () {",
+									"    for (var i = 1; i < json.length; i++) {",
+									"        pm.expect(json[i].relevance_score).to.be.at.most(json[i - 1].relevance_score);",
+									"    }",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Search Runbooks (switch + hardware_failure)",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/copilot/runbooks?device_type=switch&fault_type=hardware_failure",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "runbooks"],
+							"query": [
+								{"key": "device_type", "value": "switch"},
+								{"key": "fault_type", "value": "hardware_failure"}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Returns array', function () {",
+									"    pm.expect(pm.response.json()).to.be.an('array');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Search Runbooks (olt + down)",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/copilot/runbooks?device_type=olt&fault_type=down",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "runbooks"],
+							"query": [
+								{"key": "device_type", "value": "olt"},
+								{"key": "fault_type", "value": "down"}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var json = pm.response.json();",
+									"pm.test('Returns OLT-related runbooks', function () {",
+									"    pm.expect(json).to.be.an('array').with.length.above(0);",
+									"    var titles = json.map(function (r) { return r.title.toLowerCase(); });",
+									"    pm.expect(titles.some(function (t) { return t.includes('olt'); })).to.be.true;",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Search Runbooks (power_feed + power_failure)",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/copilot/runbooks?device_type=power_feed&fault_type=power_failure",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "runbooks"],
+							"query": [
+								{"key": "device_type", "value": "power_feed"},
+								{"key": "fault_type", "value": "power_failure"}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Returns power-related runbooks', function () {",
+									"    pm.expect(pm.response.json()).to.be.an('array').with.length.above(0);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Runbooks — Missing Params (422)",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/copilot/runbooks",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "runbooks"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 422 — missing required query params', function () {",
+									"    pm.response.to.have.status(422);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "6. Chat Follow-up",
+			"description": "Ask follow-up questions about an incident. The AI responds using the incident's context (candidates, alarms, topology).",
+			"item": [
+				{
+					"name": "Chat — Ask about root cause",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/copilot/chat/{{incident_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "chat", "{{incident_id}}"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"message\": \"Why do you think this device is the root cause?\"\n}"
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Chat Response",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"incident_id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n  \"message\": \"Based on the incident analysis, AGG-01 was identified as the root cause. Regarding your question: \\\"Why do you think this device is the root cause?\\\" — the evidence shows direct alarm correlation and topology coverage supporting this conclusion. The analysis considered 6 alarms across the affected topology.\",\n  \"model\": \"mock\",\n  \"latency_ms\": 0\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var json = pm.response.json();",
+									"",
+									"pm.test('Has incident_id matching request', function () {",
+									"    pm.expect(json.incident_id).to.eql(pm.collectionVariables.get('incident_id'));",
+									"});",
+									"",
+									"pm.test('Has non-empty message', function () {",
+									"    pm.expect(json.message).to.be.a('string').with.length.above(0);",
+									"});",
+									"",
+									"pm.test('Has model name', function () {",
+									"    pm.expect(json.model).to.be.a('string').with.length.above(0);",
+									"});",
+									"",
+									"pm.test('Has latency_ms as integer', function () {",
+									"    pm.expect(json.latency_ms).to.be.a('number');",
+									"    pm.expect(Number.isInteger(json.latency_ms)).to.be.true;",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Chat — Ask about mitigation",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/copilot/chat/{{incident_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "chat", "{{incident_id}}"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"message\": \"What steps should I take to mitigate the impact?\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Has contextual response', function () {",
+									"    pm.expect(pm.response.json().message).to.be.a('string').with.length.above(0);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Chat — Nonexistent Incident (404)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/copilot/chat/nonexistent-id",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "chat", "nonexistent-id"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"message\": \"test question\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Chat — Empty Message (422)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/copilot/chat/{{incident_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["copilot", "chat", "{{incident_id}}"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"message\": \"\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 422 — empty message rejected', function () {",
+									"    pm.response.to.have.status(422);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

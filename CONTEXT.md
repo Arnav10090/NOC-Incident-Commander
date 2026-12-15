@@ -127,14 +127,26 @@
 ---
 
 ### Feature C — AI Copilot & Automation (Pradyumna)
-- [ ] Backend complete (LangGraph workflow, explanation, severity, ticket, runbooks, validators)
+- [x] Backend complete (LangGraph workflow, explanation, severity, ticket, runbooks, validators)
 - [ ] Frontend complete (CopilotPanel integrated into IncidentDetail)
 - [ ] Shared AI components exported (AiBadge, AiBorder, ConfidenceBar)
 - [ ] API client functions added to `api.ts` (copilotApi)
 - [ ] Types created in `src/types/copilot.ts`
-- [ ] Tests passing
+- [x] Tests passing
 
-**Schema deviations from CONTEXT.md:** _(none yet)_
+**Schema deviations from CONTEXT.md:**
+- Runbook retrieval uses in-memory keyword similarity search instead of pgvector embeddings. The `runbooks/` directory contains 5 markdown files loaded at startup. pgvector can be added as an enhancement when embedding API is configured.
+- `ExplanationModel.id` and `TicketDraftModel.id` use auto-increment INTEGER primary keys (not UUID strings like incidents/candidates). This matches the original CONTEXT.md DDL.
+- Added `explanation_model`, `explanation_latency_ms`, `ticket_model` fields to the internal workflow state (not exposed in API response schemas — those match the contract exactly).
+- When `PORTKEY_API_KEY` is empty (default), all LLM endpoints return deterministic mock responses with `model: "mock"`. This allows testing without API keys.
+- Chat endpoint validates non-empty message via Pydantic field_validator (returns 422 for empty string).
+
+**Notes for Aditya:**
+- Copilot endpoints: `POST /api/copilot/explain/{id}`, `POST /api/copilot/severity/{id}`, `POST /api/copilot/ticket/{id}`, `GET /api/copilot/runbooks?device_type=...&fault_type=...`, `POST /api/copilot/chat/{id}`
+- All endpoints require a valid incident_id (from Feature B's incidents table) except `/runbooks`
+- `RunbookRetriever` is a singleton loaded at module import — call `.search(device_type, fault_type)` for runbook matches
+- Validators in `app.services.llm_validators` are standalone pure functions — can be used independently for validation in other features
+- 61 tests across 4 test files: `test_llm_validators.py` (24), `test_runbook_retriever.py` (13), `test_llm_workflow.py` (12), `test_api_copilot.py` (12)
 
 ---
 
