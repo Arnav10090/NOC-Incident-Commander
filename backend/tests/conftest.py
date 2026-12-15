@@ -10,7 +10,7 @@ from app.main import app
 from app.models import Base
 from app.services.alarm_processor import alarm_processor
 
-TEST_DB_URL = "postgresql+asyncpg://noc:noc_dev@localhost:5432/noc_test"
+TEST_DB_URL = "postgresql+asyncpg://noc:noc_dev@localhost:5433/noc_test"
 
 
 @pytest.fixture

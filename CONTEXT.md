@@ -91,19 +91,38 @@
 ---
 
 ### Feature B — Root-Cause Engine & Investigation (Sarvesh)
-- [ ] Backend complete (scoring engine, BFS, set cover, confidence, incident API)
+- [x] Backend complete (scoring engine, BFS, set cover, confidence, incident API)
 - [ ] Frontend complete (Incident & Approval screen)
-- [ ] `analyze_storm()` signature matches CONTEXT.md contract
+- [x] `analyze_storm()` signature matches CONTEXT.md contract
 - [ ] Copilot panel placeholder in IncidentDetail.tsx for Pradyumna
 - [ ] API client functions added to `api.ts` (incidentsApi)
 - [ ] Types created in `src/types/incident.ts`
-- [ ] Tests passing (accuracy on test scenarios)
+- [x] Tests passing (accuracy on test scenarios)
+- [x] Docker Compose working (using Arnav's setup)
+- [x] Postman collection created (`postman/NOC_Incident_Commander_Feature_B.postman_collection.json`)
 
-**Schema deviations from CONTEXT.md:** _(none yet)_
+**Schema deviations from CONTEXT.md:**
+- `candidates.id` is VARCHAR (UUID) instead of SERIAL — consistent with other tables (incidents, timeline_events) which all use UUID primary keys
+- `candidates` stores signal scores in a single `signals` JSON column instead of 6 individual `signal_*` FLOAT columns — the JSON keys match `SignalScores` schema exactly (`coverage`, `precision`, `time_first`, `silence`, `direct_evidence`, `change_correlation`). This is more extensible and avoids wide table rows.
+- `analyze_storm()` uses `None` defaults instead of mutable `[]` defaults: `maintenance_devices: list[str] | None = None` and `recent_changes: list[dict] | None = None`. This is a Python best practice fix (mutable default arguments are a known bug pattern). Internally defaults to `[]`, so callers can pass `[]` or omit the argument — behavior is identical.
+- `change_correlation` signal function takes an additional `storm_time: datetime` parameter to enforce the 60-minute upper bound correctly (changes after the storm time are excluded)
+- `blast_radius()` in `rca_signals.py` is a public function (not prefixed with `_`) because it is imported by `rca_engine.py` and `set_cover.py`
 
-**Notes for Pradyumna:** _(e.g., "Copilot toggle button is in the header right side, state is `copilotOpen`")_
+**Notes for Pradyumna:**
+- Incident API endpoints: `POST /api/incidents`, `GET /api/incidents/{id}`, `POST /{id}/approve`, `POST /{id}/reject`, `POST /{id}/escalate`, `GET /{id}/timeline`
+- `Incident` schema includes `top_candidate: Candidate | None` — the top-ranked candidate, for quick access
+- Confidence threshold is 0.70 — incidents with top candidate confidence below this are auto-escalated (`status = "escalated"`)
+- Timeline events track: `storm_detected`, `analysis_started`, `analysis_complete`, `escalated` (auto), `approved`, `rejected`, `escalated` (manual)
+- CandidateModel stores signals as JSON — parse with `SignalScores(**candidate.signals)` if needed
 
-**Notes for Aditya:** _(e.g., "analyze_storm() also accepts an optional `timeout_ms` param")_
+**Notes for Aditya:**
+- `analyze_storm()` is in `app.services.rca_engine` — import directly: `from app.services.rca_engine import analyze_storm`
+- Signature: `analyze_storm(topology: nx.Graph, alarms: list[Alarm], maintenance_devices: list[str] | None = None, recent_changes: list[dict] | None = None) -> list[Candidate]`
+- Pass `maintenance_devices=["DEV-01"]` to test maintenance decoy filtering, `recent_changes=[{"device_id": "...", "change_type": "config", "timestamp": datetime}]` for change correlation
+- Each `Candidate` returned has `.signals` as a `SignalScores` Pydantic model (not a dict) — call `.model_dump()` to get the dict
+- Signal weights: coverage=0.30, precision=0.15, time_first=0.15, silence=0.10, direct_evidence=0.20, change_correlation=0.10
+- 88 unit tests cover all edge cases across rca_signals, confidence, set_cover, rca_engine, and api_incidents
+- Greedy set cover (`app.services.set_cover.greedy_set_cover`) is exposed separately if you need it for multi-fault scenario evaluation
 
 ---
 
