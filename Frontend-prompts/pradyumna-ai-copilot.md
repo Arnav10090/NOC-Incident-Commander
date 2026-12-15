@@ -55,8 +55,10 @@ this violet edge is the persistent visual cue that this panel is AI content.
 The AI's natural language explanation of the root-cause analysis.
 
 **Header row:** "Explanation" label + expand/collapse chevron +
-model badge ("Claude 3.5 Sonnet", 10px pill, `--ai-muted` bg, `--ai` text) +
-latency badge ("1.2s", 10px pill, `--bg-elevated`).
+model badge (use the `model` field from the API response — displays "mock"
+in mock mode or the actual model ID like "claude-haiku-4-5" when using
+Portkey; 10px pill, `--ai-muted` bg, `--ai` text) +
+latency badge ("1.2s" computed from `latency_ms`, 10px pill, `--bg-elevated`).
 
 **Content:** Rendered markdown with custom styling:
 - Paragraphs: 14px, `--text-primary`, 1.6 line-height
@@ -77,9 +79,12 @@ Each source: 12px, `--text-secondary`, with a type icon (alarm bell, graph node,
 
 A compact single row:
 - Severity badge: large pill (P1/P2/P3/P4), semantic color, 14px bold
-- AI reasoning: one-line summary ("Critical: 12 devices affected including core router, service impact confirmed"), 13px, `--text-secondary`
+- AI reasoning: one-line summary (use the `reasoning` field from
+  `POST /api/copilot/severity/{id}`), 13px, `--text-secondary`
 - Override button: small ghost button "Override" that opens an inline
-  dropdown to change severity. `--text-muted`, becomes `--text-primary` on hover.
+  dropdown to change severity **client-side only** (no backend endpoint to
+  persist overrides — just updates the displayed severity in the UI).
+  `--text-muted`, becomes `--text-primary` on hover.
 
 ## Ticket draft
 
@@ -122,8 +127,12 @@ Fixed to the bottom of the panel. Always visible.
 - Above input (when chat history exists): scrollable chat messages.
   - Engineer messages: right-aligned, `--bg-elevated` bubble, 13px
   - AI responses: left-aligned, no bubble, 13px, with `--ai` left border (2px)
-  - Streaming: AI response text appears token-by-token with a blinking
-    cursor at the end
+  - **Loading state:** While waiting for `POST /api/copilot/chat/{id}`
+    response, show a typing indicator (three pulsing dots) in the AI
+    response area. The backend returns the complete response in one JSON
+    payload (no streaming) — display the full text once received.
+  - Show `model` and `latency_ms` from the response below each AI message
+    in 10px `--text-muted`.
 
 ## AI content markers (shared components for all screens)
 

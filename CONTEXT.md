@@ -160,7 +160,8 @@
 
 **Schema deviations from CONTEXT.md:**
 
-- None — all Pydantic schemas and API endpoints match the contract exactly.
+- `EvalSummary` has two additional fields: `baselines: dict[str, dict]` (keys: `random_guess`, `most_connected`; values have `top1_accuracy`, `top3_accuracy`, `mean_mrr`) and `calibration_buckets: list[CalibrationBucket]` (each bucket: `predicted`, `actual`, `count`). Both default to empty so the response shape is backward-compatible.
+- Added `CalibrationBucket` Pydantic model in `schemas/scenario.py` for calibration curve data.
 
 **Notes:**
 
@@ -587,6 +588,11 @@ class ScenarioResult(BaseModel):
     time_ms: int
     candidates: list[Candidate]
 
+class CalibrationBucket(BaseModel):
+    predicted: float
+    actual: float
+    count: int
+
 class EvalSummary(BaseModel):
     top1_accuracy: float
     top3_accuracy: float
@@ -594,6 +600,8 @@ class EvalSummary(BaseModel):
     mean_mttr_ms: int
     calibration_error: float
     by_category: dict[str, dict]   # {category: {top1: float, top3: float, mrr: float}}
+    baselines: dict[str, dict] = {}              # {random_guess: {...}, most_connected: {...}}
+    calibration_buckets: list[CalibrationBucket] = []
 
 class AIControl(BaseModel):
     id: str
@@ -1008,6 +1016,12 @@ export interface ScenarioResult {
   candidates: Candidate[];        // import from incident.ts
 }
 
+export interface CalibrationBucket {
+  predicted: number;
+  actual: number;
+  count: number;
+}
+
 export interface EvalSummary {
   top1_accuracy: number;
   top3_accuracy: number;
@@ -1015,6 +1029,8 @@ export interface EvalSummary {
   mean_mttr_ms: number;
   calibration_error: number;
   by_category: Record<string, Record<string, number>>;
+  baselines: Record<string, Record<string, number>>;
+  calibration_buckets: CalibrationBucket[];
 }
 
 export interface AIControl {
