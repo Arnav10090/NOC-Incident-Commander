@@ -1,0 +1,24 @@
+id: "sf-04"
+name: "SF-04: OLT failure"
+category: "single_fault"
+difficulty: "easy"
+description: >
+  OLT-01 fails completely. As a leaf device connected only to AGG-01,
+  the blast radius is small. AGG-01 detects the downstream link loss.
+
+topology_override: null
+
+faults:
+  - device_id: "OLT-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "AGG-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "olt_link_down"
+        severity: "major"
+
+ground_truth:
+  - "OLT-01"

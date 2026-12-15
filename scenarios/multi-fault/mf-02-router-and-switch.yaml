@@ -1,0 +1,46 @@
+id: "mf-02"
+name: "MF-02: Router and switch fail"
+category: "multi_fault"
+difficulty: "medium"
+description: >
+  Core router CR-02 and aggregation switch AGG-03 fail independently.
+  Different network layers affected. The engine must identify both as
+  separate root causes.
+
+topology_override: null
+
+faults:
+  - device_id: "CR-02"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "AGG-03"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "AGG-02"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-06"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "ACC-03"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "ACC-11"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+
+ground_truth:
+  - "CR-02"
+  - "AGG-03"

@@ -1,0 +1,46 @@
+id: "am-06"
+name: "AM-06: Mixed severity misdirection"
+category: "ambiguous"
+difficulty: "hard"
+description: >
+  AGG-04 is the root cause with only a minor alarm, while downstream
+  ACC-04 and ACC-12 generate critical alarms. The severity difference
+  could mislead human operators but the engine should use topology
+  signals, not severity, for root-cause ranking.
+
+topology_override: null
+
+faults:
+  - device_id: "AGG-04"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_degraded"
+        severity: "minor"
+  - device_id: "ACC-04"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "ACC-12"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "OLT-04"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "SRV-07"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "service_unavailable"
+        severity: "critical"
+  - device_id: "SRV-08"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "service_unavailable"
+        severity: "critical"
+
+ground_truth:
+  - "AGG-04"

@@ -1,0 +1,31 @@
+id: "am-01"
+name: "AM-01: Link vs switch ambiguity"
+category: "ambiguous"
+difficulty: "hard"
+description: >
+  AGG-01 goes down but only partial alarms arrive. Both AGG-01 and
+  CR-01 appear as candidates. The link between them could be the
+  actual problem. The engine should prefer AGG-01 based on direct
+  evidence from its own alarm.
+
+topology_override: null
+
+faults:
+  - device_id: "AGG-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "ACC-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "CR-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "neighbor_loss"
+        severity: "warning"
+
+ground_truth:
+  - "AGG-01"

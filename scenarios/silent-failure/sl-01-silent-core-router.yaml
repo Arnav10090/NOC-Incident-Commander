@@ -1,0 +1,38 @@
+id: "sl-01"
+name: "SL-01: Silent core router"
+category: "silent_failure"
+difficulty: "medium"
+description: >
+  Core router CR-02 fails silently, generating no alarms itself.
+  Downstream aggregation switches AGG-02 and AGG-06 report link_down
+  alarms. The engine must use the silence signal to detect CR-02.
+
+topology_override: null
+
+faults:
+  - device_id: "CR-02"
+    fault_type: "silent"
+    alarms: []
+  - device_id: "AGG-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-02"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-05"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-06"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+
+ground_truth:
+  - "CR-02"
