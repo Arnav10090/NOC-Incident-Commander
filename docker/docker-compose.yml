@@ -26,5 +26,17 @@ services:
     depends_on:
       - db
 
+  frontend:
+    build: ../frontend
+    ports:
+      - "5173:5173"
+    environment:
+      API_URL: http://api:8000
+    volumes:
+      - ../frontend:/app
+      - /app/node_modules
+    depends_on:
+      - api
+
 volumes:
   pgdata:

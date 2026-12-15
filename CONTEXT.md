@@ -66,27 +66,47 @@
 
 ### Feature A — Topology & Live Monitoring (Arnav)
 - [x] Backend complete (topology API, alarm API, WebSocket, metrics)
-- [ ] Frontend complete (War Room screen)
-- [ ] Shared components exported (TopologyGraph, Badge, KpiCard, AppShell)
-- [ ] Shared hooks exported (useWebSocket, useTopology, useAlarms)
-- [ ] API client functions added to `api.ts` (topologyApi, alarmsApi, metricsApi)
-- [ ] Types created in `src/types/topology.ts` and `src/types/alarm.ts`
+- [x] Frontend complete (War Room screen)
+- [x] Shared components exported (TopologyGraph with expand modal, Layout with sidebar nav)
+- [x] Shared hooks exported (useAlarmWebSocket for real-time alarm/metrics streaming)
+- [x] API client functions added to `api.ts` (topologyApi, alarmsApi, metricsApi, incidentsApi)
+- [x] Types created in `src/types/topology.ts`, `src/types/alarm.ts`, `src/types/incident.ts`
 - [x] Docker Compose working (FastAPI + PostgreSQL + Vite dev server)
 - [x] Tests passing
 
-**Schema deviations from CONTEXT.md:**
+**Backend schema deviations from CONTEXT.md:**
 - Added `AlarmCreate` Pydantic schema (not in original contract) for alarm ingestion request body
 - Added `POST /api/topology/generate` endpoint (in backend prompt, not in CONTEXT.md endpoints list)
 - `metadata` column in DeviceModel uses Python attribute name `metadata_` to avoid SQLAlchemy reserved name conflict; JSON key is still `metadata`
 - `topology_generator.py` exposes `get_current_graph()` for in-memory NetworkX graph access
 
-**Notes for Sarvesh:**
+**Frontend deviations from CONTEXT.md planned structure:**
+- **No shadcn/ui** — using raw Tailwind CSS v4 + inline styles. Tailwind v4 uses `@tailwindcss/vite` plugin (no `tailwind.config.ts`), configured with `@import "tailwindcss"` in `index.css`.
+- **Layout component** — single `components/Layout.tsx` with 64px left sidebar nav + React Router `<Outlet>`, instead of separate `AppShell.tsx`, `Sidebar.tsx`, `TopBar.tsx`.
+- **War Room components** — all in `components/war-room/` directory (KpiStrip, AlarmFeed, TopologyGraph, ActiveIncidents, Timeline), not split into `components/topology/`, `components/shared/`, etc.
+- **TopologyGraph** — `DeviceNode` custom React Flow node is inline in `TopologyGraph.tsx`, not a separate file. Uses hardcoded hex colors instead of CSS custom properties because React Flow's SVG canvas doesn't support CSS vars. Includes fullscreen expand modal via `createPortal`.
+- **WebSocket hook** — single `hooks/useAlarmWebSocket.ts` instead of three separate hooks. Connects to both `/api/ws/alarms` and `/api/ws/metrics`, auto-reconnects every 5s.
+- **API client** — uses relative `/api` prefix with Vite proxy (`vite.config.ts` proxies `/api` to backend), not `VITE_API_URL` env var.
+- **No separate Badge or KpiCard components** — severity badges and KPI cards are built inline in their parent components. Other devs should build their own badge patterns matching the design system tokens in `index.css`.
+- **Routing** — `App.tsx` uses `BrowserRouter` with routes: `/` (WarRoom), `/incidents` (placeholder), `/incidents/:id` (placeholder), `/scenarios` (placeholder), `/settings` (placeholder).
+
+**Notes for Sarvesh (backend):**
 - `schema_to_topology()` in `app.services.topology_generator` converts API Topology to NetworkX graph
 - `alarm_processor` is a singleton at `app.services.alarm_processor.alarm_processor` — it holds WebSocket connections and dedup state
 - AlarmProcessor constructor accepts configurable thresholds (`storm_alarm_threshold`, `storm_device_threshold`, etc.)
 - `get_current_graph()` from `app.api.topology` returns the in-memory NetworkX graph (populated after `/api/topology/generate`)
 - Test database is `noc_test` — run `docker exec docker-db-1 psql -U noc -c "CREATE DATABASE noc_test;"` before tests
 - 43 tests passing across 4 test files
+
+**Notes for all frontend developers:**
+- Run `docker compose -f docker/docker-compose.yml up db api` for backend, then `cd frontend && npm run dev` locally for instant HMR
+- Design system tokens are defined in `frontend/src/index.css` (CSS custom properties on `:root`) — use these in your components
+- All API calls go through `frontend/src/lib/api.ts` — add your API functions there, not raw `fetch`
+- All types go in `frontend/src/types/` — these match backend Pydantic schemas exactly
+- Font imports: Google Fonts (Inter + JetBrains Mono) are `@import` in `index.css` before `@import "tailwindcss"`
+- Add your routes in `App.tsx` and your page-specific components in `components/<your-feature>/`
+- Framer Motion is available for animations — see `WarRoom.tsx` and war-room components for patterns
+- TypeScript compiles with zero errors (`npx tsc --noEmit`) and Vite builds cleanly (`npx vite build`)
 
 ---
 
@@ -183,7 +203,7 @@ only — never root-cause decisions. Every action requires human approval.
 
 **Tech stack:**
 - Backend: Python 3.12, FastAPI, NetworkX, PostgreSQL 16 + pgvector, LangGraph, Portkey
-- Frontend: React 18 + TypeScript + Vite, Tailwind CSS, shadcn/ui, React Flow, Apache ECharts, Framer Motion, Lucide icons
+- Frontend: React 18 + TypeScript + Vite, Tailwind CSS v4, React Flow (@xyflow/react), Apache ECharts, Framer Motion, Lucide React
 - Infrastructure: Docker Compose
 
 ---
@@ -279,58 +299,54 @@ NOC_Incident_Commander/
 │
 ├── frontend/
 │   ├── src/
-│   │   ├── App.tsx                  ← [Arnav creates] routing setup
-│   │   ├── main.tsx                 ← [Arnav]
-│   │   ├── index.css                ← [Arnav] global styles, CSS variables
+│   │   ├── App.tsx                  ← [Arnav] routing + BrowserRouter setup
+│   │   ├── App.css                  ← (empty, cleared of Vite boilerplate)
+│   │   ├── main.tsx                 ← [Arnav] entry point
+│   │   ├── index.css                ← [Arnav] design system tokens, fonts, animations
 │   │   │
 │   │   ├── types/                   ← Shared TypeScript types (match backend schemas EXACTLY)
-│   │   │   ├── topology.ts          ← [Arnav]
-│   │   │   ├── alarm.ts             ← [Arnav]
-│   │   │   ├── incident.ts          ← [Sarvesh]
-│   │   │   ├── copilot.ts           ← [Pradyumna]
-│   │   │   └── scenario.ts          ← [Aditya]
+│   │   │   ├── topology.ts          ← [Arnav] Device, Link, Topology
+│   │   │   ├── alarm.ts             ← [Arnav] Alarm, AlarmStorm, DashboardMetrics, WsMessage types
+│   │   │   ├── incident.ts          ← [Arnav] Incident, Candidate, SignalScores, TimelineEvent
+│   │   │   ├── copilot.ts           ← [Pradyumna creates]
+│   │   │   └── scenario.ts          ← [Aditya creates]
 │   │   │
 │   │   ├── lib/
-│   │   │   └── api.ts               ← [Arnav creates] shared API client + base functions
+│   │   │   ├── api.ts               ← [Arnav] shared API client (topologyApi, alarmsApi, metricsApi, incidentsApi)
+│   │   │   └── utils.ts             ← [Arnav] formatDuration, relativeTime, severityColor helpers
 │   │   │
 │   │   ├── components/
-│   │   │   ├── layout/              ← [Arnav] app shell, sidebar nav, top bar
-│   │   │   │   ├── AppShell.tsx
-│   │   │   │   ├── Sidebar.tsx
-│   │   │   │   └── TopBar.tsx
-│   │   │   ├── shared/              ← shared UI components
-│   │   │   │   ├── Badge.tsx        ← [Arnav] severity/status badges
-│   │   │   │   ├── KpiCard.tsx      ← [Arnav] metric card
+│   │   │   ├── Layout.tsx           ← [Arnav] 64px sidebar nav + Outlet (replaces planned AppShell/Sidebar/TopBar)
+│   │   │   ├── war-room/            ← [Arnav] War Room components
+│   │   │   │   ├── KpiStrip.tsx     ← 5 KPI cards with trend arrows, sparklines, storm flash
+│   │   │   │   ├── AlarmFeed.tsx    ← scrolling alarm list with severity badges, click-to-select
+│   │   │   │   ├── TopologyGraph.tsx← React Flow graph + DeviceNode + fullscreen expand modal
+│   │   │   │   ├── ActiveIncidents.tsx ← incident cards with severity/status badges
+│   │   │   │   └── Timeline.tsx     ← ECharts area chart with spike threshold coloring
+│   │   │   ├── incident/            ← [Sarvesh creates] Incident-specific components
+│   │   │   ├── copilot/             ← [Pradyumna creates] Copilot panel components
 │   │   │   │   ├── AiBadge.tsx      ← [Pradyumna] AI content marker
 │   │   │   │   ├── AiBorder.tsx     ← [Pradyumna] AI content border wrapper
-│   │   │   │   └── ConfidenceBar.tsx← [Pradyumna] confidence indicator
-│   │   │   ├── topology/            ← [Arnav] graph node/edge components
-│   │   │   │   ├── DeviceNode.tsx   ← custom React Flow node
-│   │   │   │   ├── NetworkEdge.tsx  ← custom React Flow edge
-│   │   │   │   └── TopologyGraph.tsx← reusable graph wrapper (Sarvesh + Aditya reuse this)
-│   │   │   ├── war-room/            ← [Arnav] War Room-specific components
-│   │   │   ├── incident/            ← [Sarvesh] Incident-specific components
-│   │   │   ├── copilot/             ← [Pradyumna] Copilot panel components
-│   │   │   ├── scenario-lab/        ← [Aditya] Scenario Lab components
-│   │   │   └── evaluation/          ← [Aditya] Evaluation components
+│   │   │   │   ├── ConfidenceBar.tsx← [Pradyumna] confidence indicator
+│   │   │   │   └── CopilotPanel.tsx ← [Pradyumna] slide-out panel
+│   │   │   ├── scenario-lab/        ← [Aditya creates] Scenario Lab components
+│   │   │   └── evaluation/          ← [Aditya creates] Evaluation components
 │   │   │
 │   │   ├── pages/
-│   │   │   ├── WarRoom.tsx          ← [Arnav]
-│   │   │   ├── IncidentDetail.tsx   ← [Sarvesh]
-│   │   │   ├── ScenarioLab.tsx      ← [Aditya]
-│   │   │   └── Evaluation.tsx       ← [Aditya]
+│   │   │   ├── WarRoom.tsx          ← [Arnav] main dashboard page, composes all war-room components
+│   │   │   ├── IncidentDetail.tsx   ← [Sarvesh creates]
+│   │   │   ├── ScenarioLab.tsx      ← [Aditya creates]
+│   │   │   └── Evaluation.tsx       ← [Aditya creates]
 │   │   │
 │   │   └── hooks/
-│   │       ├── useWebSocket.ts      ← [Arnav] shared WS hook
-│   │       ├── useTopology.ts       ← [Arnav]
-│   │       ├── useAlarms.ts         ← [Arnav]
-│   │       └── useIncident.ts       ← [Sarvesh]
+│   │       ├── useAlarmWebSocket.ts ← [Arnav] real-time alarm + metrics WebSocket (auto-reconnect)
+│   │       └── useIncident.ts       ← [Sarvesh creates]
 │   │
 │   ├── package.json
-│   ├── vite.config.ts
-│   ├── tailwind.config.ts
+│   ├── vite.config.ts               ← Tailwind v4 plugin + /api proxy to backend
 │   ├── tsconfig.json
-│   └── Dockerfile
+│   ├── tsconfig.app.json
+│   └── Dockerfile                   ← Node 20 Alpine, runs vite dev --host 0.0.0.0
 │
 ├── scenarios/                       ← [Aditya] YAML scenario definitions
 │   ├── single-fault/
@@ -706,51 +722,59 @@ GET    /api/evaluation/controls              → list[AIControl]
 ## Frontend routing
 
 ```typescript
-// App.tsx route configuration — Arnav creates, others add their routes
+// App.tsx — ACTUAL route configuration (Arnav created, others add their routes)
+// Uses BrowserRouter + Layout wrapper with 64px sidebar nav
 
-<Routes>
-  <Route path="/" element={<Navigate to="/war-room" />} />
-  <Route path="/war-room" element={<WarRoom />} />             {/* Arnav */}
-  <Route path="/incidents/:id" element={<IncidentDetail />} />  {/* Sarvesh */}
-  <Route path="/scenario-lab" element={<ScenarioLab />} />      {/* Aditya */}
-  <Route path="/evaluation" element={<Evaluation />} />         {/* Aditya */}
-</Routes>
+<BrowserRouter>
+  <Routes>
+    <Route element={<Layout />}>
+      <Route path="/" element={<WarRoom />} />                  {/* Arnav — done */}
+      <Route path="/incidents" element={<Placeholder />} />      {/* Sarvesh replaces */}
+      <Route path="/incidents/:id" element={<Placeholder />} />  {/* Sarvesh replaces */}
+      <Route path="/scenarios" element={<Placeholder />} />      {/* Aditya replaces */}
+      <Route path="/settings" element={<Placeholder />} />
+    </Route>
+  </Routes>
+</BrowserRouter>
 ```
+
+**When adding your page:** Import your page component and replace the `<Placeholder />`
+element for your route. The Layout wraps all routes with the sidebar nav automatically.
 
 The AI Copilot (Pradyumna) is **not a route**. It is a slide-out panel rendered
 inside `IncidentDetail.tsx`. Sarvesh adds a toggle button; Pradyumna provides the
 `<CopilotPanel incidentId={id} />` component that Sarvesh renders when toggled.
 
-### Sidebar navigation items (Arnav sets up)
+### Sidebar navigation items (actual)
 
 ```typescript
-const NAV_ITEMS = [
-  { path: "/war-room",      icon: "Radio",       label: "War Room" },
-  { path: "/incidents",      icon: "Crosshair",   label: "Incidents" },  // links to War Room's incident list
-  { path: "/scenario-lab",   icon: "FlaskConical", label: "Scenario Lab" },
-  { path: "/evaluation",     icon: "BarChart3",   label: "Evaluation" },
-]
+// In Layout.tsx — 4 nav links using Lucide React icons:
+// /           → Activity icon    → "War Room"
+// /incidents  → Shield icon      → "Incidents"
+// /scenarios  → FlaskConical icon → "Scenarios"
+// /settings   → Settings icon    → "Settings"
+// Active state: left 2px blue accent bar, icon highlighted
 ```
 
 ---
 
 ## Frontend shared API client
 
-Arnav creates `src/lib/api.ts`. All devs use it for HTTP calls.
+Arnav created `src/lib/api.ts`. All devs use it for HTTP calls.
+The API client uses a relative `/api` prefix — Vite proxies this to the backend
+(`vite.config.ts` has `server.proxy['/api'] → API_URL env var or localhost:8000`).
 
 ```typescript
-// src/lib/api.ts — Arnav creates this base
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+// src/lib/api.ts — ACTUAL implementation
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`/api${path}`, {
     headers: { "Content-Type": "application/json" },
     ...options,
   });
   if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.detail || "Request failed");
+    const err = await res.json().catch(() => ({ detail: "Request failed" }));
+    throw new Error(err.detail || `HTTP ${res.status}`);
   }
   return res.json();
 }
@@ -1186,40 +1210,47 @@ CREATE TABLE scenario_results (
 
 ## Shared frontend components
 
-### Components Arnav builds (others import from)
+### Components Arnav built (others import from)
 
 ```typescript
-// components/topology/TopologyGraph.tsx
-// Props:
+// components/war-room/TopologyGraph.tsx
+// Reusable topology graph with React Flow — Sarvesh and Aditya can import this.
+// DeviceNode (custom node) is defined inline in this file.
+// Uses hardcoded hex colors (not CSS vars) because React Flow SVG canvas
+// doesn't support CSS custom properties.
 interface TopologyGraphProps {
-  topology: Topology;
-  alarms?: Alarm[];                    // highlights alarming nodes
-  selectedDeviceId?: string;           // highlights selected node
-  highlightedDeviceIds?: string[];     // dims everything else
-  onNodeClick?: (deviceId: string) => void;
-  interactive?: boolean;               // true = zoom/pan, false = static preview
-  className?: string;
+  topology: Topology | null;
+  loading: boolean;
+  selectedDevice?: string | null;      // highlights and pans to this device
 }
 
-// components/shared/Badge.tsx
-interface BadgeProps {
-  variant: "critical" | "major" | "minor" | "warning" | "info" | "success" | "muted";
-  children: React.ReactNode;
-  size?: "sm" | "md";
+// components/Layout.tsx
+// 64px left sidebar nav with React Router NavLink icons + Outlet.
+// All pages render inside this layout via the router.
+// Nav items: War Room (/), Incidents (/incidents), Scenarios (/scenarios), Settings (/settings)
+
+// hooks/useAlarmWebSocket.ts
+// Single hook for both alarm and metrics WebSocket streams.
+// Auto-reconnects every 5s on disconnect.
+interface UseAlarmWebSocketOptions {
+  onNewAlarm?: (alarm: Alarm) => void;
+  onAlarmCleared?: (alarmId: string) => void;
+  onStormDetected?: (storm: AlarmStorm) => void;
+  onMetricsUpdate?: (metrics: DashboardMetrics) => void;
+  enabled?: boolean;
 }
 
-// components/shared/KpiCard.tsx
-interface KpiCardProps {
-  label: string;
-  value: string | number;
-  trend?: { direction: "up" | "down"; percentage: number };
-  sparklineData?: number[];
-}
-
-// components/layout/AppShell.tsx
-// Renders sidebar + top bar + {children} in content area
-// All pages are rendered inside this shell via the router
+// lib/utils.ts — shared helpers
+function formatDuration(seconds: number): string;   // e.g. "12m 34s"
+function relativeTime(isoString: string): string;    // e.g. "2m ago"
+function severityColor(severity: AlarmSeverity): string; // CSS var string
+function severityBg(severity: AlarmSeverity): string;    // CSS var string
 ```
+
+**Note for Sarvesh and Aditya:** There are no separate `Badge.tsx` or `KpiCard.tsx`
+shared components. Severity badges and KPI cards are built inline in their parent
+components (see `ActiveIncidents.tsx` and `KpiStrip.tsx` for patterns). Build your
+own badge/card patterns using the design system CSS tokens from `index.css`.
 
 ### Components Pradyumna builds (others import from)
 
