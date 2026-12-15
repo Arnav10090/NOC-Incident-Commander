@@ -117,14 +117,20 @@ The main visual. An interactive network graph rendered with React Flow.
 
 A list of current alarm storm incidents, ordered by severity then time.
 
+**Data source:** `GET /api/incidents/?status=investigating` returns
+`list[Incident]`. Poll every 10 seconds (or refresh on WebSocket storm event).
+
 Each incident card (panel width, ~100px tall):
 - Top row: incident ID (`INC-001`, 13px mono, `--text-secondary`) + severity
   badge + time since start (mono, `--text-muted`)
 - Middle: brief summary line, e.g., "12 alarms across 8 devices in Ring-A"
-  (14px, `--text-primary`)
+  (14px, `--text-primary`). Use `incident.alarm_count` and
+  `incident.affected_device_count`.
 - Bottom: status badge (Investigating / Analyzing / Awaiting Approval) +
   confidence score if available (e.g., "87%", mono, colored by confidence:
-  ≥80% green, 60–79% amber, <60% red)
+  ≥80% green, 60–79% amber, <60% red).
+  **Note:** `incident.top_candidate` may be `null` if analysis is not yet
+  complete — show a "—" placeholder instead of confidence in that case.
 - Left border: 3px solid, colored by severity (critical=red, major=amber, etc.)
 - Hover: `--bg-elevated`, slight left-border glow. Click: navigate to
   Incident & Approval screen for this incident.

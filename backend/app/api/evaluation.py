@@ -30,7 +30,7 @@ async def eval_summary(refresh: bool = Query(False)):
     topo = generate_topology()
     scenarios = load_all_scenarios()
     results = run_all_scenarios(topo)
-    summary = compute_summary(results, scenarios)
+    summary = compute_summary(results, scenarios, topology=topo)
 
     _summary_cache["result"] = summary
     _summary_cache["expires_at"] = now + _CACHE_TTL_SECONDS

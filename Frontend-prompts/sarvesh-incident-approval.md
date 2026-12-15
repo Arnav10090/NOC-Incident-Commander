@@ -133,25 +133,34 @@ Per signal:
 Bars should animate in from zero width when a candidate is selected,
 150ms stagger per bar.
 
-**Evidence summary (below bars):**
-A compact text section explaining why each non-zero signal fired:
-- "Coverage: 11 of 12 alarming devices are downstream of this device"
-- "Time-first: earliest alarm in the storm (14:23:07)"
-- "Silence: device has not sent any alarm (possible silent failure)"
+**Signal interpretation hints (below bars):**
+Below each non-zero signal bar, show a short static hint in 12px
+`--text-secondary` explaining what the signal measures:
+- Coverage: "Fraction of alarming devices reachable from this device"
+- Precision: "Low false-positive rate in reachable area"
+- Time-first: "How early this device alarmed relative to others"
+- Silence: "Device expected to alarm but stayed silent"
+- Direct Evidence: "Device's own alarm indicates a fault"
+- Change Corr.: "Recent configuration or firmware change detected"
 
-Each line: 12px, `--text-secondary`, with the signal name in
-`--text-primary` semibold. Only show signals with non-zero values.
+These are static descriptions, not computed from data. Only show hints
+for signals with values > 0.
 
 ## Incident timeline (bottom-left)
 
 A horizontal timeline showing key events in this incident's lifecycle.
+**Data source:** `GET /api/incidents/{id}/timeline` returns
+`list[TimelineEvent]`. Event types are system-level only (not individual
+alarms): `storm_detected`, `analysis_started`, `analysis_complete`,
+`escalated`, `approved`, `rejected`.
 
 - Thin horizontal track line: 2px, `--border-subtle`
-- Event dots on the track: 10px circles
-  - Alarm events: `--critical` (first alarm), severity color (subsequent)
-  - System events: `--info` (storm detected, analysis started, analysis complete)
-  - Human events: `--success` (approved), `--critical` (rejected), `--warning` (escalated)
-- Hover on a dot: tooltip with event detail and timestamp
+- Event dots on the track: 10px circles, colored by event_type:
+  - System events (`storm_detected`, `analysis_started`, `analysis_complete`): `--info`
+  - Human approve: `--success`
+  - Human reject: `--critical`
+  - Escalation: `--warning`
+- Hover on a dot: tooltip with `event.description` and `event.timestamp`
 - Current time: pulsing dot at the right end of the track
 - Time labels: 11px mono, `--text-muted`, at start, key events, and now
 
