@@ -50,3 +50,5 @@ class TimelineEvent(BaseModel):
 
 class IncidentCreate(BaseModel):
     storm_id: str
+    maintenance_devices: list[str] = []
+    recent_changes: list[dict] = []
