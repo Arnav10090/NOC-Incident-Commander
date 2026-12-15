@@ -1,0 +1,967 @@
+{
+	"info": {
+		"name": "NOC Incident Commander - Feature B (RCA Engine & Investigation)",
+		"description": "Feature B backend API: Root-Cause Analysis engine, incident lifecycle management, and investigation timeline.\n\nPrerequisites: Feature A must be running (topology generated, alarms injected, storm detected).\n\nRun requests in order:\n1. Setup — Generate topology & inject alarms to trigger a storm\n2. Incidents — Create incident from storm, list, get by ID\n3. Investigation — View candidates, signals, confidence scores\n4. Lifecycle — Approve, reject, or escalate incidents\n5. Timeline — View full audit trail of incident events\n6. Error Handling — 404 responses for nonexistent resources\n\nKey concepts:\n- 6 scoring signals: coverage (0.30), direct_evidence (0.20), precision (0.15), time_first (0.15), silence (0.10), change_correlation (0.10)\n- Confidence threshold: 0.70 — below this, auto-escalated to senior engineer\n- Greedy set cover for multi-fault scenarios\n- Timeline tracks every state transition for audit",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8000/api"
+		},
+		{
+			"key": "storm_id",
+			"value": "",
+			"description": "Captured from storm detection after alarm injection"
+		},
+		{
+			"key": "incident_id",
+			"value": "",
+			"description": "Captured from Create Incident response"
+		},
+		{
+			"key": "incident_id_2",
+			"value": "",
+			"description": "Second incident for reject flow"
+		},
+		{
+			"key": "incident_id_3",
+			"value": "",
+			"description": "Third incident for escalate flow"
+		}
+	],
+	"item": [
+		{
+			"name": "1. Setup (Feature A prerequisites)",
+			"description": "Generate topology and inject alarms to create a storm. These call Feature A endpoints to set up the data that Feature B needs.",
+			"item": [
+				{
+					"name": "Generate Topology",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/topology/generate",
+							"host": ["{{base_url}}"],
+							"path": ["topology", "generate"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Topology Generated",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"devices\": [\n    {\"id\": \"CR-01\", \"name\": \"CR-01\", \"type\": \"router\", \"status\": \"healthy\", \"x\": 200.0, \"y\": 50.0, \"metadata\": {}},\n    {\"id\": \"AGG-01\", \"name\": \"AGG-01\", \"type\": \"switch\", \"status\": \"healthy\", \"x\": 100.0, \"y\": 200.0, \"metadata\": {}},\n    {\"id\": \"ACC-01\", \"name\": \"ACC-01\", \"type\": \"switch\", \"status\": \"healthy\", \"x\": 50.0, \"y\": 350.0, \"metadata\": {}},\n    {\"id\": \"SRV-01\", \"name\": \"SRV-01\", \"type\": \"server\", \"status\": \"healthy\", \"x\": 30.0, \"y\": 500.0, \"metadata\": {}}\n  ],\n  \"links\": [\n    {\"id\": \"link-CR-01-CR-02\", \"source_id\": \"CR-01\", \"target_id\": \"CR-02\", \"type\": \"physical\", \"status\": \"up\"},\n    {\"id\": \"link-AGG-01-CR-01\", \"source_id\": \"AGG-01\", \"target_id\": \"CR-01\", \"type\": \"physical\", \"status\": \"up\"}\n  ]\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Has devices and links', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.devices).to.be.an('array').with.length.above(0);",
+									"    pm.expect(json.links).to.be.an('array').with.length.above(0);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 1 (AGG-01 link_down)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-01\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"response": [
+						{
+							"name": "201 — Alarm Created",
+							"status": "Created",
+							"code": 201,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"id\": \"a1b2c3d4\",\n  \"device_id\": \"AGG-01\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\",\n  \"timestamp\": \"2026-12-15T10:00:00Z\",\n  \"cleared\": false,\n  \"description\": \"\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 2 (AGG-02 link_down)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-02\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 3 (AGG-03 link_down)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-03\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 4 (AGG-04 link_down)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-04\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 5 (AGG-05 link_down)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-05\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Inject Alarm 6 (AGG-06 link_down)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/alarms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"device_id\": \"AGG-06\",\n  \"alarm_type\": \"link_down\",\n  \"severity\": \"critical\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Alarm created', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Storms (capture storm_id)",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/alarms/storms",
+							"host": ["{{base_url}}"],
+							"path": ["alarms", "storms"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Storm List",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "[\n  {\n    \"id\": \"75270949\",\n    \"alarm_ids\": [\"a1\", \"a2\", \"a3\", \"a4\", \"a5\", \"a6\"],\n    \"device_ids\": [\"AGG-01\", \"AGG-02\", \"AGG-03\", \"AGG-04\", \"AGG-05\", \"AGG-06\"],\n    \"start_time\": \"2026-12-15T10:00:00Z\",\n    \"end_time\": null\n  }\n]"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('At least one storm detected', function () {",
+									"    var storms = pm.response.json();",
+									"    pm.expect(storms).to.be.an('array').with.length.above(0);",
+									"});",
+									"",
+									"var storm = pm.response.json()[0];",
+									"pm.collectionVariables.set('storm_id', storm.id);",
+									"console.log('Captured storm_id:', storm.id);"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "2. Create Incident",
+			"description": "Create a new incident from an alarm storm. The RCA engine runs automatically, scoring all candidate root causes.",
+			"item": [
+				{
+					"name": "Create Incident from Storm",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/incidents",
+							"host": ["{{base_url}}"],
+							"path": ["incidents"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"storm_id\": \"{{storm_id}}\"\n}"
+						}
+					},
+					"response": [
+						{
+							"name": "201 — Incident Created (auto-escalated)",
+							"status": "Created",
+							"code": 201,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n  \"storm_id\": \"75270949\",\n  \"status\": \"escalated\",\n  \"candidates\": [\n    {\n      \"device_id\": \"AGG-01\",\n      \"device_name\": \"AGG-01\",\n      \"device_type\": \"switch\",\n      \"rank\": 1,\n      \"score\": 0.4000,\n      \"confidence\": 0.4041,\n      \"signals\": {\n        \"coverage\": 0.17,\n        \"precision\": 0.00,\n        \"time_first\": 1.00,\n        \"silence\": 0.00,\n        \"direct_evidence\": 1.00,\n        \"change_correlation\": 0.00\n      }\n    },\n    {\n      \"device_id\": \"CR-01\",\n      \"device_name\": \"CR-01\",\n      \"device_type\": \"router\",\n      \"rank\": 2,\n      \"score\": 0.3500,\n      \"confidence\": 0.0,\n      \"signals\": {\n        \"coverage\": 0.50,\n        \"precision\": 0.33,\n        \"time_first\": 0.00,\n        \"silence\": 0.20,\n        \"direct_evidence\": 0.00,\n        \"change_correlation\": 0.00\n      }\n    }\n  ],\n  \"top_candidate\": {\n    \"device_id\": \"AGG-01\",\n    \"device_name\": \"AGG-01\",\n    \"device_type\": \"switch\",\n    \"rank\": 1,\n    \"score\": 0.4000,\n    \"confidence\": 0.4041,\n    \"signals\": {\n      \"coverage\": 0.17,\n      \"precision\": 0.00,\n      \"time_first\": 1.00,\n      \"silence\": 0.00,\n      \"direct_evidence\": 1.00,\n      \"change_correlation\": 0.00\n    }\n  },\n  \"alarm_count\": 6,\n  \"affected_device_count\": 6,\n  \"created_at\": \"2026-12-15T10:01:00Z\",\n  \"resolved_at\": null\n}"
+						},
+						{
+							"name": "404 — Storm Not Found",
+							"status": "Not Found",
+							"code": 404,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"detail\": \"Storm not found\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201 Created', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"var json = pm.response.json();",
+									"pm.collectionVariables.set('incident_id', json.id);",
+									"console.log('Captured incident_id:', json.id);",
+									"",
+									"pm.test('Has candidates array', function () {",
+									"    pm.expect(json.candidates).to.be.an('array').with.length.above(0);",
+									"});",
+									"",
+									"pm.test('Has top_candidate', function () {",
+									"    pm.expect(json.top_candidate).to.be.an('object');",
+									"    pm.expect(json.top_candidate.rank).to.eql(1);",
+									"});",
+									"",
+									"pm.test('Status is awaiting_approval or escalated', function () {",
+									"    pm.expect(json.status).to.be.oneOf(['awaiting_approval', 'escalated']);",
+									"});",
+									"",
+									"pm.test('Has alarm_count and affected_device_count', function () {",
+									"    pm.expect(json.alarm_count).to.be.above(0);",
+									"    pm.expect(json.affected_device_count).to.be.above(0);",
+									"});",
+									"",
+									"pm.test('Candidates have all 6 signal scores', function () {",
+									"    var signals = json.candidates[0].signals;",
+									"    pm.expect(signals).to.have.all.keys(",
+									"        'coverage', 'precision', 'time_first',",
+									"        'silence', 'direct_evidence', 'change_correlation'",
+									"    );",
+									"});",
+									"",
+									"pm.test('Candidates are ranked in order', function () {",
+									"    for (var i = 0; i < json.candidates.length; i++) {",
+									"        pm.expect(json.candidates[i].rank).to.eql(i + 1);",
+									"    }",
+									"});",
+									"",
+									"pm.test('Signal scores are between 0 and 1', function () {",
+									"    var s = json.candidates[0].signals;",
+									"    Object.values(s).forEach(function (v) {",
+									"        pm.expect(v).to.be.at.least(0).and.at.most(1);",
+									"    });",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create Incident — Storm Not Found",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/incidents",
+							"host": ["{{base_url}}"],
+							"path": ["incidents"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"storm_id\": \"nonexistent-storm-id\"\n}"
+						}
+					},
+					"response": [
+						{
+							"name": "404 — Storm Not Found",
+							"status": "Not Found",
+							"code": 404,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"detail\": \"Storm not found\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Error detail present', function () {",
+									"    pm.expect(pm.response.json().detail).to.eql('Storm not found');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "3. Query Incidents",
+			"description": "List and retrieve incidents with their RCA candidates and signal scores.",
+			"item": [
+				{
+					"name": "List All Incidents",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/incidents",
+							"host": ["{{base_url}}"],
+							"path": ["incidents"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Incident List",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "[\n  {\n    \"id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n    \"storm_id\": \"75270949\",\n    \"status\": \"escalated\",\n    \"candidates\": [{\"device_id\": \"AGG-01\", \"device_name\": \"AGG-01\", \"device_type\": \"switch\", \"rank\": 1, \"score\": 0.40, \"confidence\": 0.40, \"signals\": {\"coverage\": 0.17, \"precision\": 0.0, \"time_first\": 1.0, \"silence\": 0.0, \"direct_evidence\": 1.0, \"change_correlation\": 0.0}}],\n    \"top_candidate\": {\"device_id\": \"AGG-01\", \"device_name\": \"AGG-01\", \"device_type\": \"switch\", \"rank\": 1, \"score\": 0.40, \"confidence\": 0.40, \"signals\": {\"coverage\": 0.17, \"precision\": 0.0, \"time_first\": 1.0, \"silence\": 0.0, \"direct_evidence\": 1.0, \"change_correlation\": 0.0}},\n    \"alarm_count\": 6,\n    \"affected_device_count\": 6,\n    \"created_at\": \"2026-12-15T10:01:00Z\",\n    \"resolved_at\": null\n  }\n]"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response is an array', function () {",
+									"    pm.expect(pm.response.json()).to.be.an('array');",
+									"});",
+									"",
+									"pm.test('Contains our incident', function () {",
+									"    var ids = pm.response.json().map(i => i.id);",
+									"    pm.expect(ids).to.include(pm.collectionVariables.get('incident_id'));",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "List Incidents — Filter by Status",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/incidents?status=escalated",
+							"host": ["{{base_url}}"],
+							"path": ["incidents"],
+							"query": [
+								{"key": "status", "value": "escalated"}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Filtered by escalated",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "[\n  {\n    \"id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n    \"storm_id\": \"75270949\",\n    \"status\": \"escalated\",\n    \"candidates\": [],\n    \"top_candidate\": null,\n    \"alarm_count\": 6,\n    \"affected_device_count\": 6,\n    \"created_at\": \"2026-12-15T10:01:00Z\",\n    \"resolved_at\": null\n  }\n]"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('All incidents have matching status', function () {",
+									"    pm.response.json().forEach(function (inc) {",
+									"        pm.expect(inc.status).to.eql('escalated');",
+									"    });",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Incident by ID",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/incidents/{{incident_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["incidents", "{{incident_id}}"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Incident with Candidates",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n  \"storm_id\": \"75270949\",\n  \"status\": \"escalated\",\n  \"candidates\": [\n    {\n      \"device_id\": \"AGG-01\",\n      \"device_name\": \"AGG-01\",\n      \"device_type\": \"switch\",\n      \"rank\": 1,\n      \"score\": 0.4000,\n      \"confidence\": 0.4041,\n      \"signals\": {\n        \"coverage\": 0.17,\n        \"precision\": 0.00,\n        \"time_first\": 1.00,\n        \"silence\": 0.00,\n        \"direct_evidence\": 1.00,\n        \"change_correlation\": 0.00\n      }\n    }\n  ],\n  \"top_candidate\": {\n    \"device_id\": \"AGG-01\",\n    \"device_name\": \"AGG-01\",\n    \"device_type\": \"switch\",\n    \"rank\": 1,\n    \"score\": 0.4000,\n    \"confidence\": 0.4041,\n    \"signals\": {\n      \"coverage\": 0.17,\n      \"precision\": 0.00,\n      \"time_first\": 1.00,\n      \"silence\": 0.00,\n      \"direct_evidence\": 1.00,\n      \"change_correlation\": 0.00\n    }\n  },\n  \"alarm_count\": 6,\n  \"affected_device_count\": 6,\n  \"created_at\": \"2026-12-15T10:01:00Z\",\n  \"resolved_at\": null\n}"
+						},
+						{
+							"name": "404 — Incident Not Found",
+							"status": "Not Found",
+							"code": 404,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"detail\": \"Incident not found\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var json = pm.response.json();",
+									"",
+									"pm.test('ID matches', function () {",
+									"    pm.expect(json.id).to.eql(pm.collectionVariables.get('incident_id'));",
+									"});",
+									"",
+									"pm.test('Has candidates with signal scores', function () {",
+									"    pm.expect(json.candidates).to.be.an('array').with.length.above(0);",
+									"    var signals = json.candidates[0].signals;",
+									"    pm.expect(signals).to.have.all.keys(",
+									"        'coverage', 'precision', 'time_first',",
+									"        'silence', 'direct_evidence', 'change_correlation'",
+									"    );",
+									"});",
+									"",
+									"pm.test('Candidate schema is correct', function () {",
+									"    var c = json.candidates[0];",
+									"    pm.expect(c).to.have.all.keys(",
+									"        'device_id', 'device_name', 'device_type',",
+									"        'rank', 'score', 'confidence', 'signals'",
+									"    );",
+									"    pm.expect(c.device_type).to.be.oneOf(['router', 'switch', 'server', 'olt', 'power_feed', 'duct']);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Incident — Not Found",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/incidents/nonexistent-id",
+							"host": ["{{base_url}}"],
+							"path": ["incidents", "nonexistent-id"]
+						}
+					},
+					"response": [
+						{
+							"name": "404 — Not Found",
+							"status": "Not Found",
+							"code": 404,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"detail\": \"Incident not found\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Error detail present', function () {",
+									"    pm.expect(pm.response.json().detail).to.eql('Incident not found');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "4. Incident Lifecycle",
+			"description": "Transition incidents through approval, rejection, or escalation. Each transition records a timeline event.",
+			"item": [
+				{
+					"name": "Approve Incident",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/incidents/{{incident_id}}/approve",
+							"host": ["{{base_url}}"],
+							"path": ["incidents", "{{incident_id}}", "approve"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Incident Approved",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n  \"storm_id\": \"75270949\",\n  \"status\": \"approved\",\n  \"candidates\": [],\n  \"top_candidate\": null,\n  \"alarm_count\": 6,\n  \"affected_device_count\": 6,\n  \"created_at\": \"2026-12-15T10:01:00Z\",\n  \"resolved_at\": \"2026-12-15T10:05:00Z\"\n}"
+						},
+						{
+							"name": "404 — Incident Not Found",
+							"status": "Not Found",
+							"code": 404,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"detail\": \"Incident not found\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Status is approved', function () {",
+									"    pm.expect(pm.response.json().status).to.eql('approved');",
+									"});",
+									"",
+									"pm.test('Has resolved_at timestamp', function () {",
+									"    pm.expect(pm.response.json().resolved_at).to.not.be.null;",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create Incident 2 (for reject)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/incidents",
+							"host": ["{{base_url}}"],
+							"path": ["incidents"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"storm_id\": \"{{storm_id}}\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.collectionVariables.set('incident_id_2', pm.response.json().id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Reject Incident",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/incidents/{{incident_id_2}}/reject",
+							"host": ["{{base_url}}"],
+							"path": ["incidents", "{{incident_id_2}}", "reject"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Incident Rejected",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"id\": \"abc123\",\n  \"storm_id\": \"75270949\",\n  \"status\": \"rejected\",\n  \"candidates\": [],\n  \"top_candidate\": null,\n  \"alarm_count\": 6,\n  \"affected_device_count\": 6,\n  \"created_at\": \"2026-12-15T10:01:00Z\",\n  \"resolved_at\": \"2026-12-15T10:06:00Z\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Status is rejected', function () {",
+									"    pm.expect(pm.response.json().status).to.eql('rejected');",
+									"});",
+									"",
+									"pm.test('Has resolved_at timestamp', function () {",
+									"    pm.expect(pm.response.json().resolved_at).to.not.be.null;",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create Incident 3 (for escalate)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/incidents",
+							"host": ["{{base_url}}"],
+							"path": ["incidents"]
+						},
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"storm_id\": \"{{storm_id}}\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.collectionVariables.set('incident_id_3', pm.response.json().id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Escalate Incident",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/incidents/{{incident_id_3}}/escalate",
+							"host": ["{{base_url}}"],
+							"path": ["incidents", "{{incident_id_3}}", "escalate"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Incident Escalated",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"id\": \"def456\",\n  \"storm_id\": \"75270949\",\n  \"status\": \"escalated\",\n  \"candidates\": [],\n  \"top_candidate\": null,\n  \"alarm_count\": 6,\n  \"affected_device_count\": 6,\n  \"created_at\": \"2026-12-15T10:01:00Z\",\n  \"resolved_at\": null\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Status is escalated', function () {",
+									"    pm.expect(pm.response.json().status).to.eql('escalated');",
+									"});",
+									"",
+									"pm.test('resolved_at is null for escalation', function () {",
+									"    pm.expect(pm.response.json().resolved_at).to.be.null;",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Approve — Not Found",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/incidents/nonexistent-id/approve",
+							"host": ["{{base_url}}"],
+							"path": ["incidents", "nonexistent-id", "approve"]
+						}
+					},
+					"response": [
+						{
+							"name": "404 — Not Found",
+							"status": "Not Found",
+							"code": 404,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"detail\": \"Incident not found\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "5. Timeline",
+			"description": "View the full audit trail of events for an incident. Events include: storm_detected, analysis_started, analysis_complete, escalated, approved, rejected.",
+			"item": [
+				{
+					"name": "Get Timeline",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/incidents/{{incident_id}}/timeline",
+							"host": ["{{base_url}}"],
+							"path": ["incidents", "{{incident_id}}", "timeline"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Timeline Events",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "[\n  {\n    \"id\": \"evt-001\",\n    \"incident_id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n    \"event_type\": \"storm_detected\",\n    \"timestamp\": \"2026-12-15T10:01:00.000Z\",\n    \"description\": \"Alarm storm 75270949 with 6 alarms\",\n    \"metadata\": {}\n  },\n  {\n    \"id\": \"evt-002\",\n    \"incident_id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n    \"event_type\": \"analysis_started\",\n    \"timestamp\": \"2026-12-15T10:01:00.001Z\",\n    \"description\": \"RCA engine started\",\n    \"metadata\": {}\n  },\n  {\n    \"id\": \"evt-003\",\n    \"incident_id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n    \"event_type\": \"analysis_complete\",\n    \"timestamp\": \"2026-12-15T10:01:00.100Z\",\n    \"description\": \"RCA complete: 28 candidates, top confidence=0.40\",\n    \"metadata\": {}\n  },\n  {\n    \"id\": \"evt-004\",\n    \"incident_id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n    \"event_type\": \"escalated\",\n    \"timestamp\": \"2026-12-15T10:01:00.101Z\",\n    \"description\": \"Auto-escalated: confidence below 0.70 threshold\",\n    \"metadata\": {}\n  },\n  {\n    \"id\": \"evt-005\",\n    \"incident_id\": \"fe9202fb-31ba-45c7-a4d3-280295a44a33\",\n    \"event_type\": \"approved\",\n    \"timestamp\": \"2026-12-15T10:05:00.000Z\",\n    \"description\": \"Incident approved\",\n    \"metadata\": {}\n  }\n]"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var events = pm.response.json();",
+									"var types = events.map(e => e.event_type);",
+									"",
+									"pm.test('Has storm_detected event', function () {",
+									"    pm.expect(types).to.include('storm_detected');",
+									"});",
+									"",
+									"pm.test('Has analysis_started event', function () {",
+									"    pm.expect(types).to.include('analysis_started');",
+									"});",
+									"",
+									"pm.test('Has analysis_complete event', function () {",
+									"    pm.expect(types).to.include('analysis_complete');",
+									"});",
+									"",
+									"pm.test('Events are ordered by timestamp', function () {",
+									"    for (var i = 1; i < events.length; i++) {",
+									"        pm.expect(new Date(events[i].timestamp).getTime())",
+									"            .to.be.at.least(new Date(events[i-1].timestamp).getTime());",
+									"    }",
+									"});",
+									"",
+									"pm.test('Event schema is correct', function () {",
+									"    var e = events[0];",
+									"    pm.expect(e).to.have.all.keys(",
+									"        'id', 'incident_id', 'event_type',",
+									"        'timestamp', 'description', 'metadata'",
+									"    );",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Timeline — Not Found",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/incidents/nonexistent-id/timeline",
+							"host": ["{{base_url}}"],
+							"path": ["incidents", "nonexistent-id", "timeline"]
+						}
+					},
+					"response": [
+						{
+							"name": "404 — Incident Not Found",
+							"status": "Not Found",
+							"code": 404,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"detail\": \"Incident not found\"\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Error detail present', function () {",
+									"    pm.expect(pm.response.json().detail).to.eql('Incident not found');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}
