@@ -42,12 +42,20 @@ class TestRawConfidence:
 
 
 class TestCalibrate:
-    def test_passthrough(self):
-        """Before calibration data exists, calibrate returns raw value."""
-        assert calibrate(0.75) == 0.75
+    def test_monotone(self):
+        """Higher raw confidence → higher calibrated confidence."""
+        assert calibrate(0.3) < calibrate(0.5) < calibrate(0.8)
 
     def test_zero(self):
         assert calibrate(0.0) == 0.0
 
     def test_one(self):
         assert calibrate(1.0) == 1.0
+
+    def test_positive_above_floor(self):
+        """Any positive raw → calibrated above 0.70."""
+        assert calibrate(0.01) > 0.70
+
+    def test_clamped(self):
+        """Calibrated values never exceed 1.0."""
+        assert calibrate(1.5) == 1.0

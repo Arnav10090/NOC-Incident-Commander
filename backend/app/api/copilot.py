@@ -30,6 +30,7 @@ from app.services.llm_workflow import (
     generate_explanation,
     make_initial_state,
     retrieve_runbooks_step,
+    run_copilot_graph,
 )
 from app.services.runbook_retriever import RunbookRetriever
 
@@ -192,7 +193,7 @@ async def severity(incident_id: str, db: AsyncSession = Depends(get_db)):
 
 @router.post("/ticket/{incident_id}", response_model=TicketDraft)
 async def ticket(incident_id: str, db: AsyncSession = Depends(get_db)):
-    """Generate ServiceNow ticket draft."""
+    """Generate ServiceNow ticket draft via the full LangGraph copilot workflow."""
     incident_dict, candidates, alarms, topology = await _load_incident_context(incident_id, db)
 
     state = make_initial_state(
@@ -201,9 +202,7 @@ async def ticket(incident_id: str, db: AsyncSession = Depends(get_db)):
         alarms=alarms,
         topology_subgraph=topology,
     )
-    state = await generate_explanation(state)
-    state = await assess_severity(state)
-    state = await draft_ticket(state)
+    state = await run_copilot_graph(state)
 
     t = state["ticket"]
 
