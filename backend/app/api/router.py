@@ -22,3 +22,6 @@ api_router.include_router(ws_router, prefix="/ws", tags=["websocket"])
 
 from app.api.incidents import router as incidents_router
 api_router.include_router(incidents_router, prefix="/incidents", tags=["incidents"])
+
+from app.api.copilot import router as copilot_router
+api_router.include_router(copilot_router, prefix="/copilot", tags=["copilot"])

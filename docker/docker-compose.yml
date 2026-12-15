@@ -18,6 +18,8 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://noc:noc_dev@db:5432/noc
       PORTKEY_API_KEY: ${PORTKEY_API_KEY:-}
+      PORTKEY_BASE_URL: ${PORTKEY_BASE_URL:-https://portkeygateway.perficient.com/v1}
+      PORTKEY_MODEL: ${PORTKEY_MODEL:-@dsvertex/anthropic.claude-haiku-4-5@20251001}
     volumes:
       - ../backend:/code
     depends_on:
