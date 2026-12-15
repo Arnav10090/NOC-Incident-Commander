@@ -19,3 +19,9 @@ api_router.include_router(topology_router, prefix="/topology", tags=["topology"]
 api_router.include_router(alarms_router, prefix="/alarms", tags=["alarms"])
 api_router.include_router(metrics_router, prefix="/metrics", tags=["metrics"])
 api_router.include_router(ws_router, prefix="/ws", tags=["websocket"])
+
+from app.api.incidents import router as incidents_router
+api_router.include_router(incidents_router, prefix="/incidents", tags=["incidents"])
+
+from app.api.copilot import router as copilot_router
+api_router.include_router(copilot_router, prefix="/copilot", tags=["copilot"])
