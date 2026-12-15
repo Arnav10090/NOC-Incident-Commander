@@ -62,7 +62,7 @@ and the main operations dashboard.
 | Topology API               | `GET /topology` (full graph), `GET /topology/devices/{id}`, `GET /topology/subgraph?center={id}&hops=2` |
 | Alarm ingestion            | `POST /alarms` (TMF642-style), batch + single. Deduplication by (device, type, 60s window). Severity mapping (Critical/Major/Minor/Warning). |
 | Alarm cleaning             | Suppress flapping (>3 clear/raise cycles in 5 min). Correlate child alarms to parent device. |
-| WebSocket streaming        | `WS /ws/alarms` — real-time alarm feed to frontend. `WS /ws/metrics` — dashboard KPI updates. |
+| WebSocket streaming        | `WS /api/ws/alarms` — real-time alarm feed to frontend. `WS /api/ws/metrics` — dashboard KPI updates. |
 | Dashboard metrics API      | `GET /metrics/dashboard` — active alarm count, active storms, affected services, mean time since storm start, alarm rate (last hour sparkline data). |
 
 #### Frontend — War Room

@@ -301,13 +301,21 @@ class TestSilence:
 
 class TestDirectEvidence:
     @pytest.mark.parametrize("alarm_type", [
-        "link_down", "port_down", "device_unreachable",
-        "power_failure", "hardware_fault", "interface_down",
+        "device_unreachable", "power_failure", "hardware_fault",
+        "server_unreachable", "device_degraded",
     ])
-    def test_direct_alarm_types(self, alarm_type: str):
-        """Each direct-evidence alarm type → 1.0"""
+    def test_primary_fault_types(self, alarm_type: str):
+        """Primary fault alarm types → 1.0"""
         alarms = [_alarm("DEV-A", alarm_type=alarm_type)]
         assert direct_evidence("DEV-A", alarms) == 1.0
+
+    @pytest.mark.parametrize("alarm_type", [
+        "link_down", "port_down", "interface_down",
+    ])
+    def test_secondary_fault_types(self, alarm_type: str):
+        """Secondary fault alarm types → 0.6"""
+        alarms = [_alarm("DEV-A", alarm_type=alarm_type)]
+        assert direct_evidence("DEV-A", alarms) == 0.6
 
     @pytest.mark.parametrize("alarm_type", [
         "high_latency", "packet_loss", "high_cpu", "memory_warning",
@@ -322,8 +330,21 @@ class TestDirectEvidence:
         alarms = [_alarm("DEV-B", alarm_type="link_down")]
         assert direct_evidence("DEV-A", alarms) == 0.0
 
-    def test_multiple_alarms_one_direct(self):
-        """Candidate has two alarms, one is direct evidence → 1.0"""
+    def test_primary_beats_secondary(self):
+        """When both primary and secondary alarms present → 1.0"""
+        alarms = [
+            _alarm("DEV-A", alarm_type="link_down"),
+            Alarm(
+                id="alarm-DEV-A-2", device_id="DEV-A",
+                alarm_type="device_unreachable",
+                severity=AlarmSeverity.CRITICAL,
+                timestamp=datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc),
+            ),
+        ]
+        assert direct_evidence("DEV-A", alarms) == 1.0
+
+    def test_secondary_with_indirect(self):
+        """Secondary alarm type with an indirect alarm → 0.6"""
         alarms = [
             _alarm("DEV-A", alarm_type="high_latency"),
             Alarm(
@@ -333,7 +354,7 @@ class TestDirectEvidence:
                 timestamp=datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc),
             ),
         ]
-        assert direct_evidence("DEV-A", alarms) == 1.0
+        assert direct_evidence("DEV-A", alarms) == 0.6
 
 
 # ===========================================================================

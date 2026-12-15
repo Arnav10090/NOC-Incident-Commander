@@ -105,7 +105,11 @@ async def create_incident(body: IncidentCreate, db: AsyncSession = Depends(get_d
                         f"Alarm storm {body.storm_id} with {len(alarms)} alarms")
     _add_timeline_event(db, incident_id, "analysis_started", "RCA engine started")
 
-    candidates = analyze_storm(graph, alarms)
+    candidates = analyze_storm(
+        graph, alarms,
+        maintenance_devices=body.maintenance_devices,
+        recent_changes=body.recent_changes,
+    )
 
     status = IncidentStatus.AWAITING_APPROVAL
     if candidates and candidates[0].confidence < 0.70:
@@ -191,6 +195,9 @@ async def get_incident(incident_id: str, db: AsyncSession = Depends(get_db)):
     return _incident_from_db(incident, cands.scalars().all())
 
 
+_TERMINAL_STATES = {IncidentStatus.APPROVED.value, IncidentStatus.REJECTED.value}
+
+
 async def _transition(incident_id: str, new_status: IncidentStatus,
                       db: AsyncSession) -> Incident:
     result = await db.execute(
@@ -199,6 +206,12 @@ async def _transition(incident_id: str, new_status: IncidentStatus,
     incident = result.scalar_one_or_none()
     if incident is None:
         raise HTTPException(status_code=404, detail="Incident not found")
+
+    if incident.status in _TERMINAL_STATES:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Incident is already {incident.status} and cannot be changed",
+        )
 
     incident.status = new_status.value
     if new_status in (IncidentStatus.APPROVED, IncidentStatus.REJECTED):

@@ -329,8 +329,8 @@ NOC_Incident_Commander/
 | `POST` | `/api/scenarios/{id}/run` | Run a test scenario |
 | `GET` | `/api/evaluation/summary` | Accuracy metrics across all scenarios |
 | `GET` | `/api/evaluation/controls` | AI safety control status |
-| `WS` | `/ws/alarms` | Real-time alarm stream |
-| `WS` | `/ws/metrics` | Dashboard metrics stream (5s interval) |
+| `WS` | `/api/ws/alarms` | Real-time alarm stream |
+| `WS` | `/api/ws/metrics` | Dashboard metrics stream (5s interval) |
 
 ---
 
