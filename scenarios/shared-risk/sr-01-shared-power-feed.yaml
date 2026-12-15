@@ -1,0 +1,61 @@
+id: "sr-01"
+name: "SR-01: Shared power feed failure"
+category: "shared_risk"
+difficulty: "hard"
+description: >
+  Power feed PWR-01 fails. AGG-01, AGG-02, AGG-03, and AGG-04 all
+  lose power and go down simultaneously. Their downstream access
+  switches and servers also alarm. The shared risk factor is the
+  common power dependency.
+
+topology_override: null
+
+faults:
+  - device_id: "PWR-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "power_failure"
+        severity: "critical"
+  - device_id: "AGG-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "power_loss"
+        severity: "critical"
+  - device_id: "AGG-02"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "power_loss"
+        severity: "critical"
+  - device_id: "AGG-03"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "power_loss"
+        severity: "critical"
+  - device_id: "AGG-04"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "power_loss"
+        severity: "critical"
+  - device_id: "ACC-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "ACC-02"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "ACC-03"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "ACC-04"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+
+ground_truth:
+  - "PWR-01"

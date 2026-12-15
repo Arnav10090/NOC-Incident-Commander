@@ -1,0 +1,40 @@
+id: "md-03"
+name: "MD-03: Multiple maintenance devices"
+category: "maintenance_decoy"
+difficulty: "hard"
+description: >
+  Both AGG-01 and AGG-05 are in scheduled maintenance. The real fault
+  is CR-01 going down. Both maintenance devices overlap with CR-01 in
+  blast radius. The engine must filter both decoys and find CR-01.
+
+topology_override: null
+
+faults:
+  - device_id: "CR-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "AGG-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-04"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "AGG-05"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-08"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+
+ground_truth:
+  - "CR-01"

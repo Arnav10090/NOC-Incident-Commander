@@ -151,14 +151,25 @@
 ---
 
 ### Feature D — Scenario Lab & Evaluation (Aditya)
-- [ ] Backend complete (scenarios, fault injector, runner, evaluation, AI controls)
+- [x] Backend complete (scenarios, fault injector, runner, evaluation, AI controls)
 - [ ] Frontend complete (Scenario Lab + Evaluation & AI Controls screens)
-- [ ] All 30 scenario YAML files in `scenarios/`
+- [x] All 30 scenario YAML files in `scenarios/`
 - [ ] API client functions added to `api.ts` (scenariosApi, evaluationApi)
 - [ ] Types created in `src/types/scenario.ts`
-- [ ] Tests passing
+- [x] Tests passing
 
-**Schema deviations from CONTEXT.md:** _(none yet)_
+**Schema deviations from CONTEXT.md:**
+
+- None — all Pydantic schemas and API endpoints match the contract exactly.
+
+**Notes:**
+
+- **Fault injector** adds 0–5 s random jitter to alarm timestamps for realism. This means top-1 accuracy for some scenarios depends on timing; SF-01 (core router failure) reliably lands in top-3 but not always top-1 because AGG switches have larger blast radii than core routers in the redundant dual-uplink topology.
+- **Scenario API endpoints are stateless** — they call `generate_topology()` and run the RCA engine on each request. Results are not persisted to the database.
+- **AI controls endpoint** returns 7 static control definitions with the current UTC timestamp as `last_verified`.
+- **`compute_baselines()`** is available in `evaluation.py` for random-guess and most-connected baselines but is not exposed as a separate API endpoint (no endpoint in the contract). It is called internally by `compute_summary()` if needed.
+- **Maintenance-decoy scenarios** extract non-ground-truth faulted devices as the `maintenance_devices` parameter to `analyze_storm()`.
+- **39 total backend tests**: 9 fault-injector, 11 scenario-runner, 10 evaluation, 6 API-scenarios, 3 API-evaluation.
 
 ---
 

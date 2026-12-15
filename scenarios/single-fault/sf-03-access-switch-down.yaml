@@ -1,0 +1,30 @@
+id: "sf-03"
+name: "SF-03: Access switch down"
+category: "single_fault"
+difficulty: "easy"
+description: >
+  Access switch ACC-01 fails. Its two downstream servers SRV-01 and
+  SRV-02 lose connectivity. Small blast radius, straightforward
+  identification.
+
+topology_override: null
+
+faults:
+  - device_id: "ACC-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "SRV-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "connectivity_loss"
+        severity: "major"
+  - device_id: "SRV-02"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "connectivity_loss"
+        severity: "major"
+
+ground_truth:
+  - "ACC-01"

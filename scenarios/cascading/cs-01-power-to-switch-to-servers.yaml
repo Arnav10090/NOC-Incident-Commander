@@ -1,0 +1,55 @@
+id: "cs-01"
+name: "CS-01: Power to switch to servers cascade"
+category: "cascading"
+difficulty: "medium"
+description: >
+  AGG-01 fails, cascading to ACC-01, ACC-09 (downstream access switches),
+  OLT-01, and their servers. Four layers of devices affected from a single
+  aggregation switch failure.
+
+topology_override: null
+
+faults:
+  - device_id: "AGG-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "ACC-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "ACC-09"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "OLT-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "SRV-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "connectivity_loss"
+        severity: "major"
+  - device_id: "SRV-02"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "connectivity_loss"
+        severity: "major"
+  - device_id: "SRV-17"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "connectivity_loss"
+        severity: "major"
+  - device_id: "SRV-18"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "connectivity_loss"
+        severity: "major"
+
+ground_truth:
+  - "AGG-01"

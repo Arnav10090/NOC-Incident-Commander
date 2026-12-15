@@ -13,6 +13,7 @@ import app.models.topology  # noqa: F401 — register models with Base
 import app.models.alarm  # noqa: F401
 import app.models.incident  # noqa: F401
 import app.models.copilot  # noqa: F401
+import app.models.scenario  # noqa: F401
 
 
 @asynccontextmanager

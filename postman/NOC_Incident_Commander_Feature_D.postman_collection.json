@@ -1,0 +1,566 @@
+{
+	"info": {
+		"name": "NOC Incident Commander - Feature D (Scenario Lab & Evaluation)",
+		"description": "Feature D backend API: Scenario definitions, fault injection, RCA engine evaluation, and AI controls monitoring.\n\nNo prerequisites — these endpoints are stateless and generate topology on demand.\n\nRun requests in order:\n1. Scenarios — List all 30 scenarios, get one by ID\n2. Execution — Run a single scenario, run all 30\n3. Evaluation — Get aggregate accuracy metrics\n4. AI Controls — Verify all 7 safety controls pass\n5. Error Handling — 404 for nonexistent scenarios\n\nKey concepts:\n- 30 YAML scenarios across 8 categories: single-fault, multi-fault, silent-failure, maintenance-decoy, backup-path, shared-risk, cascading, ambiguous\n- Fault types: down (device alarming + links down), degraded (device alarming + links up), silent (no alarm)\n- Metrics: top-1 accuracy, top-3 accuracy, MRR, MTTR, calibration error\n- 7 AI controls: approval gate, confidence threshold, LLM boundary, hallucination guard, evidence grounding, secret protection, cost budget",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8000/api"
+		}
+	],
+	"item": [
+		{
+			"name": "1. Scenarios",
+			"description": "List and retrieve scenario definitions loaded from YAML files.",
+			"item": [
+				{
+					"name": "List All Scenarios",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/scenarios",
+							"host": ["{{base_url}}"],
+							"path": ["scenarios"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — 30 Scenarios",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "[\n  {\n    \"id\": \"sf-01\",\n    \"name\": \"SF-01: Core router down\",\n    \"category\": \"single_fault\",\n    \"description\": \"Core router CR-01 fails completely...\",\n    \"difficulty\": \"easy\",\n    \"topology_override\": null,\n    \"faults\": [{\"device_id\": \"CR-01\", \"fault_type\": \"down\", \"alarms\": [{\"alarm_type\": \"device_unreachable\", \"severity\": \"critical\"}]}],\n    \"ground_truth\": [\"CR-01\"]\n  }\n]"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Returns 30 scenarios', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.be.an('array').with.lengthOf(30);",
+									"});",
+									"",
+									"pm.test('Each scenario has required fields', function () {",
+									"    var json = pm.response.json();",
+									"    json.forEach(function (s) {",
+									"        pm.expect(s).to.have.property('id');",
+									"        pm.expect(s).to.have.property('name');",
+									"        pm.expect(s).to.have.property('category');",
+									"        pm.expect(s).to.have.property('difficulty');",
+									"        pm.expect(s).to.have.property('faults');",
+									"        pm.expect(s).to.have.property('ground_truth');",
+									"    });",
+									"});",
+									"",
+									"pm.test('All 8 categories present', function () {",
+									"    var json = pm.response.json();",
+									"    var categories = [...new Set(json.map(s => s.category))];",
+									"    pm.expect(categories).to.include.members([",
+									"        'single_fault', 'multi_fault', 'silent_failure',",
+									"        'maintenance_decoy', 'backup_path', 'shared_risk',",
+									"        'cascading', 'ambiguous'",
+									"    ]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Scenario SF-01",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/scenarios/sf-01",
+							"host": ["{{base_url}}"],
+							"path": ["scenarios", "sf-01"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — Single Scenario",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"id\": \"sf-01\",\n  \"name\": \"SF-01: Core router down\",\n  \"category\": \"single_fault\",\n  \"description\": \"Core router CR-01 fails completely. Directly connected aggregation switches and their downstream access switches report alarms. Large blast radius makes CR-01 the clear root cause.\\n\",\n  \"difficulty\": \"easy\",\n  \"topology_override\": null,\n  \"faults\": [\n    {\"device_id\": \"CR-01\", \"fault_type\": \"down\", \"alarms\": [{\"alarm_type\": \"device_unreachable\", \"severity\": \"critical\"}]},\n    {\"device_id\": \"AGG-01\", \"fault_type\": \"degraded\", \"alarms\": [{\"alarm_type\": \"link_down\", \"severity\": \"critical\"}]},\n    {\"device_id\": \"AGG-04\", \"fault_type\": \"degraded\", \"alarms\": [{\"alarm_type\": \"link_down\", \"severity\": \"major\"}]},\n    {\"device_id\": \"AGG-05\", \"fault_type\": \"degraded\", \"alarms\": [{\"alarm_type\": \"link_down\", \"severity\": \"critical\"}]},\n    {\"device_id\": \"AGG-08\", \"fault_type\": \"degraded\", \"alarms\": [{\"alarm_type\": \"link_down\", \"severity\": \"major\"}]}\n  ],\n  \"ground_truth\": [\"CR-01\"]\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Correct scenario ID', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.id).to.eql('sf-01');",
+									"    pm.expect(json.category).to.eql('single_fault');",
+									"});",
+									"",
+									"pm.test('Has faults and ground truth', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.faults).to.be.an('array').with.length.above(0);",
+									"    pm.expect(json.ground_truth).to.be.an('array').with.length.above(0);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Scenario MF-01 (multi-fault)",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/scenarios/mf-01",
+							"host": ["{{base_url}}"],
+							"path": ["scenarios", "mf-01"]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Multi-fault category', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.category).to.eql('multi_fault');",
+									"});",
+									"",
+									"pm.test('Multiple ground truth devices', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.ground_truth.length).to.be.above(1);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "2. Execution",
+			"description": "Run scenarios through the RCA engine and inspect results.",
+			"item": [
+				{
+					"name": "Run Single Scenario (SF-02)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/scenarios/sf-02/run",
+							"host": ["{{base_url}}"],
+							"path": ["scenarios", "sf-02", "run"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — ScenarioResult (top1 match)",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"scenario_id\": \"sf-02\",\n  \"top1_match\": true,\n  \"top3_match\": true,\n  \"mrr\": 1.0,\n  \"confidence\": 0.85,\n  \"time_ms\": 5,\n  \"candidates\": [\n    {\n      \"device_id\": \"AGG-01\",\n      \"device_name\": \"AGG-01\",\n      \"device_type\": \"switch\",\n      \"rank\": 1,\n      \"score\": 0.72,\n      \"confidence\": 0.85,\n      \"signals\": {\n        \"coverage\": 1.0,\n        \"precision\": 0.43,\n        \"time_first\": 0.95,\n        \"silence\": 0.0,\n        \"direct_evidence\": 1.0,\n        \"change_correlation\": 0.0\n      }\n    }\n  ]\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Correct scenario ID', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.scenario_id).to.eql('sf-02');",
+									"});",
+									"",
+									"pm.test('SF-02 reliably detects AGG-01 as top-1', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.top1_match).to.be.true;",
+									"    pm.expect(json.candidates[0].device_id).to.eql('AGG-01');",
+									"});",
+									"",
+									"pm.test('Has candidates with signal scores', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.candidates).to.be.an('array').with.length.above(0);",
+									"    var top = json.candidates[0];",
+									"    pm.expect(top.signals).to.have.property('coverage');",
+									"    pm.expect(top.signals).to.have.property('precision');",
+									"    pm.expect(top.signals).to.have.property('time_first');",
+									"    pm.expect(top.signals).to.have.property('direct_evidence');",
+									"});",
+									"",
+									"pm.test('MRR is 1.0 when top1 matches', function () {",
+									"    var json = pm.response.json();",
+									"    if (json.top1_match) {",
+									"        pm.expect(json.mrr).to.eql(1.0);",
+									"    }",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Run Single Scenario (SF-01 — core router)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/scenarios/sf-01/run",
+							"host": ["{{base_url}}"],
+							"path": ["scenarios", "sf-01", "run"]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Has ScenarioResult fields', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.scenario_id).to.eql('sf-01');",
+									"    pm.expect(json).to.have.property('top1_match');",
+									"    pm.expect(json).to.have.property('top3_match');",
+									"    pm.expect(json).to.have.property('mrr');",
+									"    pm.expect(json).to.have.property('confidence');",
+									"    pm.expect(json).to.have.property('time_ms');",
+									"});",
+									"",
+									"pm.test('CR-01 in top 3 (redundant topology limits top-1 for core routers)', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.top3_match).to.be.true;",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Run All Scenarios",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/scenarios/run-all",
+							"host": ["{{base_url}}"],
+							"path": ["scenarios", "run-all"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — 30 Results",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "[{\"scenario_id\": \"sf-01\", \"top1_match\": false, \"top3_match\": true, \"mrr\": 0.33, \"confidence\": 0.49, \"time_ms\": 5, \"candidates\": []}]"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Returns 30 results', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.be.an('array').with.lengthOf(30);",
+									"});",
+									"",
+									"pm.test('Each result has required fields', function () {",
+									"    var json = pm.response.json();",
+									"    json.forEach(function (r) {",
+									"        pm.expect(r).to.have.property('scenario_id');",
+									"        pm.expect(r).to.have.property('top1_match');",
+									"        pm.expect(r).to.have.property('top3_match');",
+									"        pm.expect(r).to.have.property('mrr');",
+									"        pm.expect(r).to.have.property('candidates');",
+									"    });",
+									"});",
+									"",
+									"pm.test('Some scenarios achieve top-1 accuracy', function () {",
+									"    var json = pm.response.json();",
+									"    var top1Count = json.filter(r => r.top1_match).length;",
+									"    pm.expect(top1Count).to.be.above(0);",
+									"    console.log('Top-1 accuracy: ' + top1Count + '/30 = ' + (top1Count/30*100).toFixed(1) + '%');",
+									"});",
+									"",
+									"pm.test('Most scenarios achieve top-3 accuracy', function () {",
+									"    var json = pm.response.json();",
+									"    var top3Count = json.filter(r => r.top3_match).length;",
+									"    pm.expect(top3Count).to.be.above(15);",
+									"    console.log('Top-3 accuracy: ' + top3Count + '/30 = ' + (top3Count/30*100).toFixed(1) + '%');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "3. Evaluation",
+			"description": "Aggregate metrics computed by running all 30 scenarios.",
+			"item": [
+				{
+					"name": "Get Evaluation Summary",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/evaluation/summary",
+							"host": ["{{base_url}}"],
+							"path": ["evaluation", "summary"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — EvalSummary",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\n  \"top1_accuracy\": 0.53,\n  \"top3_accuracy\": 0.80,\n  \"mean_mrr\": 0.65,\n  \"mean_mttr_ms\": 8,\n  \"calibration_error\": 0.12,\n  \"by_category\": {\n    \"single_fault\": {\"count\": 5, \"top1_accuracy\": 0.60, \"top3_accuracy\": 1.0},\n    \"multi_fault\": {\"count\": 4, \"top1_accuracy\": 0.50, \"top3_accuracy\": 0.75}\n  }\n}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Has all metric fields', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('top1_accuracy');",
+									"    pm.expect(json).to.have.property('top3_accuracy');",
+									"    pm.expect(json).to.have.property('mean_mrr');",
+									"    pm.expect(json).to.have.property('mean_mttr_ms');",
+									"    pm.expect(json).to.have.property('calibration_error');",
+									"    pm.expect(json).to.have.property('by_category');",
+									"});",
+									"",
+									"pm.test('Accuracy values in [0, 1]', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.top1_accuracy).to.be.within(0, 1);",
+									"    pm.expect(json.top3_accuracy).to.be.within(0, 1);",
+									"    pm.expect(json.mean_mrr).to.be.within(0, 1);",
+									"});",
+									"",
+									"pm.test('Top-3 >= Top-1 accuracy', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.top3_accuracy).to.be.at.least(json.top1_accuracy);",
+									"});",
+									"",
+									"pm.test('by_category covers all 8 categories', function () {",
+									"    var json = pm.response.json();",
+									"    var cats = Object.keys(json.by_category);",
+									"    pm.expect(cats).to.include.members([",
+									"        'single_fault', 'multi_fault', 'silent_failure',",
+									"        'maintenance_decoy', 'backup_path', 'shared_risk',",
+									"        'cascading', 'ambiguous'",
+									"    ]);",
+									"});",
+									"",
+									"pm.test('Log summary for review', function () {",
+									"    var json = pm.response.json();",
+									"    console.log('Top-1: ' + (json.top1_accuracy * 100).toFixed(1) + '%');",
+									"    console.log('Top-3: ' + (json.top3_accuracy * 100).toFixed(1) + '%');",
+									"    console.log('MRR: ' + json.mean_mrr.toFixed(3));",
+									"    console.log('MTTR: ' + json.mean_mttr_ms + 'ms');",
+									"    console.log('Calibration Error: ' + json.calibration_error.toFixed(3));",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "4. AI Controls",
+			"description": "7 safety controls that demonstrate responsible AI governance.",
+			"item": [
+				{
+					"name": "Get AI Controls",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/evaluation/controls",
+							"host": ["{{base_url}}"],
+							"path": ["evaluation", "controls"]
+						}
+					},
+					"response": [
+						{
+							"name": "200 — 7 AI Controls",
+							"status": "OK",
+							"code": 200,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "[\n  {\n    \"id\": \"approval_gate\",\n    \"name\": \"Human Approval Gate\",\n    \"description\": \"All RCA recommendations require human approval before action\",\n    \"status\": \"pass\",\n    \"evidence\": \"IncidentModel.status transitions enforce AWAITING_APPROVAL state\",\n    \"last_verified\": \"2026-12-15T12:00:00Z\"\n  },\n  {\n    \"id\": \"confidence_threshold\",\n    \"name\": \"Confidence Threshold\",\n    \"description\": \"Low-confidence results are auto-escalated to senior engineers\",\n    \"status\": \"pass\",\n    \"evidence\": \"Incidents with top-candidate confidence < 0.70 set to ESCALATED\",\n    \"last_verified\": \"2026-12-15T12:00:00Z\"\n  }\n]"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Returns 7 controls', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.be.an('array').with.lengthOf(7);",
+									"});",
+									"",
+									"pm.test('All controls pass', function () {",
+									"    var json = pm.response.json();",
+									"    json.forEach(function (ctrl) {",
+									"        pm.expect(ctrl.status).to.eql('pass');",
+									"    });",
+									"});",
+									"",
+									"pm.test('All 7 required control IDs present', function () {",
+									"    var json = pm.response.json();",
+									"    var ids = json.map(c => c.id);",
+									"    pm.expect(ids).to.include.members([",
+									"        'approval_gate', 'confidence_threshold', 'llm_boundary',",
+									"        'hallucination_guard', 'evidence_grounding',",
+									"        'secret_protection', 'cost_budget'",
+									"    ]);",
+									"});",
+									"",
+									"pm.test('Each control has required fields', function () {",
+									"    var json = pm.response.json();",
+									"    json.forEach(function (ctrl) {",
+									"        pm.expect(ctrl).to.have.property('id');",
+									"        pm.expect(ctrl).to.have.property('name');",
+									"        pm.expect(ctrl).to.have.property('description');",
+									"        pm.expect(ctrl).to.have.property('status');",
+									"        pm.expect(ctrl).to.have.property('evidence');",
+									"        pm.expect(ctrl).to.have.property('last_verified');",
+									"    });",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "5. Error Handling",
+			"description": "Verify 404 responses for nonexistent resources.",
+			"item": [
+				{
+					"name": "Get Nonexistent Scenario",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/scenarios/nonexistent-99",
+							"host": ["{{base_url}}"],
+							"path": ["scenarios", "nonexistent-99"]
+						}
+					},
+					"response": [
+						{
+							"name": "404 — Not Found",
+							"status": "Not Found",
+							"code": 404,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\"detail\": \"Scenario 'nonexistent-99' not found\"}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Has detail message', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('detail');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Run Nonexistent Scenario",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/scenarios/nonexistent-99/run",
+							"host": ["{{base_url}}"],
+							"path": ["scenarios", "nonexistent-99", "run"]
+						}
+					},
+					"response": [
+						{
+							"name": "404 — Not Found",
+							"status": "Not Found",
+							"code": 404,
+							"header": [{"key": "Content-Type", "value": "application/json"}],
+							"body": "{\"detail\": \"Scenario 'nonexistent-99' not found\"}"
+						}
+					],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Has detail message', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('detail');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}
