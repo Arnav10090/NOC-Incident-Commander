@@ -1,5 +1,8 @@
 # Developer 1 — War Room Dashboard
 
+> **STATUS: COMPLETE** — All War Room components are implemented and
+> building cleanly. See implementation notes at the bottom of this file.
+
 > **Read `00-design-system.md` first.** This prompt inherits the full
 > design system (colors, typography, spacing, components, animations,
 > layout shell). Do not deviate from it.
@@ -161,3 +164,58 @@ An ECharts area chart showing alarm ingestion rate over the last 60 minutes.
   Timeline shows flat zero line.
 - **Storm detected:** Flash the KPI strip border to `--critical` for 1 second
   (a subtle attention pulse), then settle. New incident card animates in.
+
+---
+
+## Implementation notes (for other developers)
+
+> This section documents what was actually built. Other developers building
+> their frontend features should reference these patterns.
+
+### File inventory
+
+| File | Purpose |
+|------|---------|
+| `src/pages/WarRoom.tsx` | Main page — fetches topology/alarms/metrics/incidents via `Promise.allSettled`, 10s polling, wires WebSocket hook, manages `selectedDevice`/`prevMetrics`/`stormFlash` state |
+| `src/components/war-room/KpiStrip.tsx` | 5 KPIs with 32px JetBrains Mono values, tabular-nums, trend arrows (prev vs current), inline sparklines (48x20px), storm flash border animation |
+| `src/components/war-room/AlarmFeed.tsx` | Scrolling alarm list with severity badges, 68px rows, `onSelectDevice` callback for topology interaction |
+| `src/components/war-room/TopologyGraph.tsx` | React Flow graph with 40px DeviceNode circles, type-colored borders, sonar animation on alarming devices, selected device highlight + pan, fullscreen expand modal via `createPortal` with legend |
+| `src/components/war-room/ActiveIncidents.tsx` | Incident cards with 3px left severity border (derived from alarm_count), severity + status badges, confidence %, click navigates to `/incidents/:id` |
+| `src/components/war-room/Timeline.tsx` | ECharts area chart with split series: blue below spike threshold, red above. Current value scatter marker. Rate display top-right corner. |
+| `src/hooks/useAlarmWebSocket.ts` | Connects to `/api/ws/alarms` + `/api/ws/metrics`, dispatches `onNewAlarm`/`onAlarmCleared`/`onStormDetected`/`onMetricsUpdate` callbacks, 5s auto-reconnect |
+| `src/components/Layout.tsx` | 64px sidebar with NavLink icons (Activity, Shield, FlaskConical, Settings), active state has 2px blue left bar |
+| `src/lib/api.ts` | Shared fetch wrapper using `/api` prefix (Vite-proxied). Exports: `topologyApi`, `alarmsApi`, `metricsApi`, `incidentsApi` |
+| `src/lib/utils.ts` | `formatDuration`, `relativeTime`, `severityColor`, `severityBg` helpers |
+| `src/types/topology.ts` | `Device`, `Link`, `Topology`, `DeviceType`, `DeviceStatus`, `LinkType` |
+| `src/types/alarm.ts` | `Alarm`, `AlarmStorm`, `DashboardMetrics`, `WsAlarmMessage`, `WsMetricsMessage` |
+| `src/types/incident.ts` | `Incident`, `Candidate`, `SignalScores`, `TimelineEvent`, `IncidentStatus` |
+| `src/index.css` | Full design system: dark-only CSS tokens, font imports, `pulse` + `sonar` keyframe animations, custom scrollbar |
+
+### Key patterns for other developers
+
+1. **Data fetching**: `WarRoom.tsx` uses `Promise.allSettled` with 10s `setInterval` polling. Each API call succeeds or fails independently — the UI degrades gracefully.
+
+2. **WebSocket**: `useAlarmWebSocket` hook connects to both WS endpoints. Callbacks are stored in a ref to avoid reconnect on every render. Import and use in your page if you need real-time updates.
+
+3. **React Flow caveats**: CSS custom properties (`var(--...)`) don't work inside React Flow's SVG canvas. Use hardcoded hex colors from the design system when styling nodes/edges.
+
+4. **Severity derivation**: `ActiveIncidents.tsx` derives severity from `alarm_count` (>=20: critical, >=10: major, else: minor) since the backend `Incident` schema has no `severity` field.
+
+5. **Interactions**: `AlarmFeed` calls `onSelectDevice(alarm.device_id)` on row click. `WarRoom` passes this as `selectedDevice` to `TopologyGraph`, which highlights and pans to that node.
+
+### Dependencies installed
+
+```json
+{
+  "react": "^19.1.0",
+  "react-dom": "^19.1.0",
+  "react-router-dom": "^7.6.2",
+  "@xyflow/react": "^12.8.2",
+  "echarts": "^5.6.0",
+  "echarts-for-react": "^3.0.2",
+  "framer-motion": "^12.12.1",
+  "lucide-react": "^0.513.0",
+  "tailwindcss": "^4.1.10",
+  "@tailwindcss/vite": "^4.1.10"
+}
+```

@@ -1,0 +1,119 @@
+/* ABOUTME: Global styles and design system tokens for the NOC Incident Commander UI. */
+/* ABOUTME: Dark-only theme with semantic color tokens, Inter + JetBrains Mono typography. */
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+@import "tailwindcss";
+
+:root {
+  /* Backgrounds */
+  --bg-deepest: #07090f;
+  --bg-base: #0b0f1a;
+  --bg-surface: #111827;
+  --bg-overlay: #1c2333;
+
+  /* Borders */
+  --border-default: #1e293b;
+  --border-hover: #334155;
+  --border-active: #475569;
+
+  /* Text */
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-inverse: #0b0f1a;
+
+  /* Semantic — critical */
+  --critical: #ef4444;
+  --critical-muted: #3b1113;
+
+  /* Semantic — warning */
+  --warning: #f59e0b;
+  --warning-muted: #3b2e0a;
+
+  /* Semantic — info */
+  --info: #3b82f6;
+  --info-muted: #162040;
+
+  /* Semantic — success */
+  --success: #10b981;
+  --success-muted: #0d2d22;
+
+  /* Semantic — AI */
+  --ai: #a78bfa;
+  --ai-muted: #1e1544;
+
+  /* Chart palette */
+  --chart-1: #3b82f6;
+  --chart-2: #10b981;
+  --chart-3: #f59e0b;
+  --chart-4: #ef4444;
+  --chart-5: #8b5cf6;
+  --chart-6: #ec4899;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-deepest);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+}
+
+code,
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-base);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-hover);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-active);
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes sonar {
+  0% {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
