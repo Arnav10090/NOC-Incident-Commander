@@ -136,6 +136,42 @@ class TestApproveRejectEscalate:
         resp = await client.post("/api/incidents/nonexistent/approve/")
         assert resp.status_code == 404
 
+    @pytest.mark.asyncio
+    async def test_cannot_approve_already_approved(self, client: AsyncClient, storm_id: str):
+        """Approving an already-approved incident returns 409."""
+        create_resp = await client.post("/api/incidents/", json={"storm_id": storm_id})
+        incident_id = create_resp.json()["id"]
+        await client.post(f"/api/incidents/{incident_id}/approve/")
+        resp = await client.post(f"/api/incidents/{incident_id}/approve/")
+        assert resp.status_code == 409
+
+    @pytest.mark.asyncio
+    async def test_cannot_reject_already_approved(self, client: AsyncClient, storm_id: str):
+        """Rejecting an already-approved incident returns 409."""
+        create_resp = await client.post("/api/incidents/", json={"storm_id": storm_id})
+        incident_id = create_resp.json()["id"]
+        await client.post(f"/api/incidents/{incident_id}/approve/")
+        resp = await client.post(f"/api/incidents/{incident_id}/reject/")
+        assert resp.status_code == 409
+
+    @pytest.mark.asyncio
+    async def test_cannot_approve_already_rejected(self, client: AsyncClient, storm_id: str):
+        """Approving an already-rejected incident returns 409."""
+        create_resp = await client.post("/api/incidents/", json={"storm_id": storm_id})
+        incident_id = create_resp.json()["id"]
+        await client.post(f"/api/incidents/{incident_id}/reject/")
+        resp = await client.post(f"/api/incidents/{incident_id}/approve/")
+        assert resp.status_code == 409
+
+    @pytest.mark.asyncio
+    async def test_cannot_escalate_already_rejected(self, client: AsyncClient, storm_id: str):
+        """Escalating an already-rejected incident returns 409."""
+        create_resp = await client.post("/api/incidents/", json={"storm_id": storm_id})
+        incident_id = create_resp.json()["id"]
+        await client.post(f"/api/incidents/{incident_id}/reject/")
+        resp = await client.post(f"/api/incidents/{incident_id}/escalate/")
+        assert resp.status_code == 409
+
 
 class TestTimeline:
     @pytest.mark.asyncio

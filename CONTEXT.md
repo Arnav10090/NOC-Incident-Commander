@@ -628,8 +628,10 @@ GET    /api/topology                         → Topology
 GET    /api/topology/devices/{device_id}     → Device
 GET    /api/topology/subgraph?center={device_id}&hops=2  → Topology
 
-POST   /api/alarms                           → Alarm
+POST   /api/alarms                           → Alarm (201)
        Body: {device_id, alarm_type, severity, description?}
+       Returns 200 with existing alarm if deduplicated (same device+type within 60s)
+       Returns 409 if alarm suppressed by flapping detection (>3 clear/raise cycles in 5 min)
 GET    /api/alarms?severity=critical&cleared=false  → list[Alarm]
 POST   /api/alarms/{alarm_id}/clear          → Alarm
 
@@ -644,13 +646,13 @@ GET    /api/health                           → {"status": "ok"}
 ### Feature A WebSocket (Arnav)
 
 ```
-WS /ws/alarms
+WS /api/ws/alarms
    Server sends JSON messages:
    {"type": "new_alarm",      "data": <Alarm>}
    {"type": "alarm_cleared",  "data": {"alarm_id": "..."}}
    {"type": "storm_detected", "data": <AlarmStorm>}
 
-WS /ws/metrics
+WS /api/ws/metrics
    Server sends JSON messages:
    {"type": "metrics_update",  "data": <DashboardMetrics>}
    Sent every 5 seconds.

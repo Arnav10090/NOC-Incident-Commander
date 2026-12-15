@@ -1,5 +1,5 @@
 # ABOUTME: WebSocket endpoints for real-time alarm and metrics streaming.
-# ABOUTME: Clients connect to /ws/alarms for alarm events and /ws/metrics for dashboard updates.
+# ABOUTME: Clients connect to /api/ws/alarms for alarm events and /api/ws/metrics for dashboard updates.
 
 import asyncio
 from datetime import datetime, timedelta, timezone
@@ -101,11 +101,27 @@ async def _compute_metrics() -> DashboardMetrics:
         else:
             mean_duration = 0
 
+        alarm_rate_history = []
+        for i in range(60, 0, -1):
+            bucket_start = now - timedelta(minutes=i)
+            bucket_end = now - timedelta(minutes=i - 1)
+            bucket_result = await db.execute(
+                select(func.count()).select_from(AlarmModel).where(
+                    AlarmModel.timestamp >= bucket_start,
+                    AlarmModel.timestamp < bucket_end,
+                )
+            )
+            count = bucket_result.scalar() or 0
+            alarm_rate_history.append({
+                "timestamp": bucket_start.isoformat(),
+                "rate": float(count),
+            })
+
         return DashboardMetrics(
             active_storms=active_storms,
             total_alarms=total_alarms,
             affected_devices=affected_devices,
             alarm_rate=alarm_rate,
-            alarm_rate_history=[],
+            alarm_rate_history=alarm_rate_history,
             mean_duration_seconds=mean_duration,
         )

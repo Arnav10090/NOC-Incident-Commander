@@ -1,9 +1,10 @@
 # ABOUTME: REST endpoints for evaluation metrics and AI controls monitoring.
-# ABOUTME: Stateless — computes metrics by running all scenarios on demand.
+# ABOUTME: Caches summary for 60s to avoid re-running all 30 scenarios on every request.
 
+import time
 from datetime import datetime, timezone
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.schemas.scenario import AIControl, EvalSummary
 from app.services.evaluation import compute_summary
@@ -12,14 +13,29 @@ from app.services.topology_generator import generate_topology
 
 router = APIRouter()
 
+_summary_cache: dict = {"result": None, "expires_at": 0.0}
+_CACHE_TTL_SECONDS = 60
+
 
 @router.get("/summary", response_model=EvalSummary)
-async def eval_summary():
-    """Run all scenarios and return aggregate evaluation metrics."""
+async def eval_summary(refresh: bool = Query(False)):
+    """Run all scenarios and return aggregate evaluation metrics.
+
+    Results are cached for 60 seconds. Pass ?refresh=true to force recomputation.
+    """
+    now = time.monotonic()
+    if not refresh and _summary_cache["result"] and now < _summary_cache["expires_at"]:
+        return _summary_cache["result"]
+
     topo = generate_topology()
     scenarios = load_all_scenarios()
     results = run_all_scenarios(topo)
-    return compute_summary(results, scenarios)
+    summary = compute_summary(results, scenarios)
+
+    _summary_cache["result"] = summary
+    _summary_cache["expires_at"] = now + _CACHE_TTL_SECONDS
+
+    return summary
 
 
 @router.get("/controls", response_model=list[AIControl])

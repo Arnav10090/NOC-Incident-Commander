@@ -1,9 +1,11 @@
-# ABOUTME: LLM-powered copilot workflow with explanation, severity, ticket, and runbook steps.
+# ABOUTME: LangGraph multi-step copilot workflow with explanation, severity, ticket, and runbook nodes.
 # ABOUTME: Uses mock responses when no API key is configured; calls Portkey/Claude otherwise.
 
 import os
 import time
 from typing import Any, TypedDict
+
+from langgraph.graph import END, StateGraph
 
 from app.config import settings
 from app.services.llm_validators import (
@@ -324,6 +326,30 @@ async def retrieve_runbooks_step(state: CopilotState) -> CopilotState:
     return state
 
 
+def _build_copilot_graph() -> StateGraph:
+    """Build the LangGraph workflow: explain → severity → ticket → runbooks."""
+    graph = StateGraph(CopilotState)
+    graph.add_node("explain", generate_explanation)
+    graph.add_node("severity", assess_severity)
+    graph.add_node("ticket", draft_ticket)
+    graph.add_node("runbooks", retrieve_runbooks_step)
+    graph.set_entry_point("explain")
+    graph.add_edge("explain", "severity")
+    graph.add_edge("severity", "ticket")
+    graph.add_edge("ticket", "runbooks")
+    graph.add_edge("runbooks", END)
+    return graph.compile()
+
+
+copilot_graph = _build_copilot_graph()
+
+
+async def run_copilot_graph(state: CopilotState) -> CopilotState:
+    """Run the full copilot workflow through the LangGraph StateGraph."""
+    result = await copilot_graph.ainvoke(state)
+    return result
+
+
 async def chat_followup(
     incident_id: str,
     incident: dict[str, Any],
@@ -333,6 +359,22 @@ async def chat_followup(
 ) -> tuple[str, str, int]:
     """Handle a follow-up chat question about an incident."""
     start = time.monotonic()
+
+    if _is_mock_mode():
+        top_name = "unknown device"
+        if candidates:
+            top = candidates[0]
+            top_name = f"{top.get('device_name', top.get('device_id', 'unknown'))}"
+        response = (
+            f"Regarding your question about incident {incident_id}: "
+            f"Based on the analysis, {top_name} was identified as the most likely "
+            f"root cause due to its position in the network topology and the alarm "
+            f"correlation patterns observed during the storm. The scoring signals "
+            f"(coverage, direct evidence, time-first) all pointed to this device "
+            f"as the origin of the cascading failures."
+        )
+        latency_ms = int((time.monotonic() - start) * 1000)
+        return response, "mock", latency_ms
 
     system_prompt = (
         "You are a network operations AI assistant answering follow-up questions "
