@@ -1,0 +1,23 @@
+id: "sl-03"
+name: "SL-03: Silent OLT"
+category: "silent_failure"
+difficulty: "medium"
+description: >
+  OLT-02 fails silently. AGG-02 detects the downstream link loss
+  and reports an alarm. The silence signal should flag OLT-02 as a
+  candidate because its neighbor is alarming while it is not.
+
+topology_override: null
+
+faults:
+  - device_id: "OLT-02"
+    fault_type: "silent"
+    alarms: []
+  - device_id: "AGG-02"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "olt_link_down"
+        severity: "major"
+
+ground_truth:
+  - "OLT-02"

@@ -1,0 +1,40 @@
+id: "am-02"
+name: "AM-02: Two equal candidates"
+category: "ambiguous"
+difficulty: "hard"
+description: >
+  AGG-03 and AGG-04 both show alarms and are neighbors to each other
+  through CR-03 and CR-04. The real root cause is AGG-03 but AGG-04
+  has a similar alarm pattern. Low confidence expected.
+
+topology_override: null
+
+faults:
+  - device_id: "AGG-03"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "AGG-04"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "interface_errors"
+        severity: "major"
+  - device_id: "ACC-03"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "ACC-11"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "ACC-04"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "warning"
+
+ground_truth:
+  - "AGG-03"

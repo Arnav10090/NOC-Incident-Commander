@@ -1,0 +1,45 @@
+id: "mf-04"
+name: "MF-04: Cascading pair failure"
+category: "multi_fault"
+difficulty: "hard"
+description: >
+  AGG-02 and ACC-02 both fail. AGG-02 is upstream of ACC-02 so the
+  failures overlap. The engine must determine whether this is a single
+  root cause at AGG-02 or two independent failures.
+
+topology_override: null
+
+faults:
+  - device_id: "AGG-02"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "ACC-02"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "ACC-10"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "OLT-02"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "SRV-03"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "connectivity_loss"
+        severity: "major"
+  - device_id: "SRV-04"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "connectivity_loss"
+        severity: "major"
+
+ground_truth:
+  - "AGG-02"

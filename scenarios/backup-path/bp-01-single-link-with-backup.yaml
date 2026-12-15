@@ -1,0 +1,30 @@
+id: "bp-01"
+name: "BP-01: Single link failure with backup"
+category: "backup_path"
+difficulty: "hard"
+description: >
+  CR-01 goes down but AGG-01 and AGG-05 have secondary links to CR-02.
+  Alarms are limited to link_down on the primary connections. The
+  engine must still identify CR-01 despite reduced alarm cascade.
+
+topology_override: null
+
+faults:
+  - device_id: "CR-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "AGG-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "AGG-05"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+
+ground_truth:
+  - "CR-01"
