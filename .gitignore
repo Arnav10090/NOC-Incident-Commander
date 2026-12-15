@@ -29,6 +29,15 @@ pgdata/
 htmlcov/
 .coverage
 
+# Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Audit reports
+backend-audit-report.html
+backend/backend-audit-report.html
+
 # OS
 Thumbs.db
 .DS_Store

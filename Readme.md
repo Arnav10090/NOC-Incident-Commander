@@ -202,7 +202,7 @@ and monitor 7 AI safety controls.
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
 | **Frontend** | React 18, TypeScript, Vite | SPA framework |
-| | Tailwind CSS, shadcn/ui | Design system |
+| | Tailwind CSS v4 | Design system (dark-only, custom CSS tokens) |
 | | React Flow | Interactive topology graph |
 | | Apache ECharts | Charts and metrics visualization |
 | | Framer Motion | Animations and transitions |
@@ -227,54 +227,83 @@ and monitor 7 AI safety controls.
 - Node.js 20+
 - Git
 
-### Setup
+### Setup (Recommended: Docker + local frontend)
 
 ```bash
 # Clone the repository
 git clone https://github.com/your-org/NOC_Incident_Commander.git
 cd NOC_Incident_Commander
 
-# Start the database
-docker compose -f docker/docker-compose.yml up -d db
+# Start database + backend API in Docker
+docker compose -f docker/docker-compose.yml up -d db api
 
-# Backend setup
-cd backend
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev,llm]"
-alembic upgrade head
-uvicorn app.main:app --reload
+# Generate the network topology (66 devices)
+# Wait ~5s for the API to start, then:
+curl -X POST http://localhost:8000/api/topology/generate
+# Or in PowerShell: Invoke-RestMethod -Method POST http://localhost:8000/api/topology/generate
 
-# Frontend setup (new terminal)
+# Frontend setup (run locally for instant HMR)
 cd frontend
 npm install
 npm run dev
+# Open http://localhost:5173 in your browser
+```
+
+The Vite dev server proxies `/api` requests to the backend at `localhost:8000`,
+so the frontend works without any environment variable configuration.
+
+### Alternative: Full Docker setup
+
+```bash
+# Start everything in Docker (database + API + frontend)
+docker compose -f docker/docker-compose.yml up -d
+
+# Generate topology
+curl -X POST http://localhost:8000/api/topology/generate
+
+# Open http://localhost:5173
 ```
 
 ### Environment Variables
 
-Create a `.env` file in `backend/`:
+Create a `.env` file in `docker/` (for Docker Compose) or `backend/` (for local dev):
 
 ```env
-DATABASE_URL=postgresql+asyncpg://noc:noc_dev@localhost:5432/noc
+DATABASE_URL=postgresql+asyncpg://noc:noc_dev@db:5432/noc    # Docker
+# DATABASE_URL=postgresql+asyncpg://noc:noc_dev@localhost:5432/noc  # Local
 PORTKEY_API_KEY=your_portkey_key        # Optional: only for AI Copilot
 ANTHROPIC_API_KEY=your_anthropic_key    # Optional: only for AI Copilot
 ```
 
+When `PORTKEY_API_KEY` is empty, all LLM endpoints return deterministic mock
+responses — the app works without any API keys.
+
 ### Running Tests
 
 ```bash
+# Create the test database (one-time setup)
+docker exec docker-db-1 psql -U noc -c "CREATE DATABASE noc_test;"
+
+# Run backend tests
 cd backend
-pytest -v                              # All tests
+pytest -v                              # All tests (231 across all features)
 pytest tests/test_rca_engine.py -v     # Specific test file
 pytest --cov=app --cov-report=term     # With coverage
+
+# Frontend type-check
+cd frontend
+npx tsc --noEmit                       # Zero errors expected
+npx vite build                         # Production build check
 ```
 
 ### Generating a Topology
 
 ```bash
-# After the server is running:
+# After the API server is running:
 curl -X POST http://localhost:8000/api/topology/generate
+
+# Verify: should return 66 devices
+curl http://localhost:8000/api/topology | python -c "import json,sys; d=json.load(sys.stdin); print(f'{len(d[\"devices\"])} devices, {len(d[\"links\"])} links')"
 ```
 
 ---
