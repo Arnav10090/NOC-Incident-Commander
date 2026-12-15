@@ -1,0 +1,35 @@
+id: "bp-03"
+name: "BP-03: Core ring protection"
+category: "backup_path"
+difficulty: "hard"
+description: >
+  CR-04 fails in the core ring. Traffic reroutes through the remaining
+  ring path CR-01 to CR-02 to CR-03. Only the AGGs directly connected
+  to CR-04 see alarms. Ring topology limits blast radius.
+
+topology_override: null
+
+faults:
+  - device_id: "CR-04"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "AGG-04"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-08"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-03"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "warning"
+
+ground_truth:
+  - "CR-04"

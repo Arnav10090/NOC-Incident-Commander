@@ -1,0 +1,33 @@
+id: "sl-02"
+name: "SL-02: Silent aggregation switch"
+category: "silent_failure"
+difficulty: "medium"
+description: >
+  Aggregation switch AGG-03 fails silently. Access switches ACC-03
+  and ACC-11 alarm because they lost their uplink. OLT-03 also reports
+  loss of connectivity.
+
+topology_override: null
+
+faults:
+  - device_id: "AGG-03"
+    fault_type: "silent"
+    alarms: []
+  - device_id: "ACC-03"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "ACC-11"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "OLT-03"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+
+ground_truth:
+  - "AGG-03"

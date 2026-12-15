@@ -1,0 +1,60 @@
+id: "sf-01"
+name: "SF-01: Core router down"
+category: "single_fault"
+difficulty: "easy"
+description: >
+  Core router CR-01 fails completely. Directly connected aggregation
+  switches and their downstream access switches report alarms.
+  Large blast radius makes CR-01 the clear root cause.
+
+topology_override: null
+
+faults:
+  - device_id: "CR-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "AGG-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-04"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "AGG-05"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-08"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "ACC-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "ACC-05"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "ACC-09"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "ACC-13"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+
+ground_truth:
+  - "CR-01"

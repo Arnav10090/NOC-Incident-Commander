@@ -1,0 +1,40 @@
+id: "md-01"
+name: "MD-01: Maintenance device as decoy"
+category: "maintenance_decoy"
+difficulty: "medium"
+description: >
+  AGG-02 is in scheduled maintenance. The real fault is CR-02 going
+  down. AGG-02 would normally be a strong candidate because of its
+  position, but the engine should filter it as a maintenance decoy.
+
+topology_override: null
+
+faults:
+  - device_id: "CR-02"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "AGG-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-02"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "critical"
+  - device_id: "AGG-05"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+  - device_id: "AGG-06"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "link_down"
+        severity: "major"
+
+ground_truth:
+  - "CR-02"

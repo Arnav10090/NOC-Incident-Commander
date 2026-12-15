@@ -25,3 +25,9 @@ api_router.include_router(incidents_router, prefix="/incidents", tags=["incident
 
 from app.api.copilot import router as copilot_router
 api_router.include_router(copilot_router, prefix="/copilot", tags=["copilot"])
+
+from app.api.scenarios import router as scenarios_router
+api_router.include_router(scenarios_router, prefix="/scenarios", tags=["scenarios"])
+
+from app.api.evaluation import router as evaluation_router
+api_router.include_router(evaluation_router, prefix="/evaluation", tags=["evaluation"])

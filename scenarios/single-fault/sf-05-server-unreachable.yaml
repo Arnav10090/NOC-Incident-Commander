@@ -1,0 +1,20 @@
+id: "sf-05"
+name: "SF-05: Server unreachable"
+category: "single_fault"
+difficulty: "easy"
+description: >
+  Server SRV-01 becomes unreachable. Minimal blast radius as a leaf
+  node. The engine should quickly identify SRV-01 itself as the root
+  cause based on direct evidence.
+
+topology_override: null
+
+faults:
+  - device_id: "SRV-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "server_unreachable"
+        severity: "critical"
+
+ground_truth:
+  - "SRV-01"

@@ -1,0 +1,30 @@
+id: "md-02"
+name: "MD-02: Maintenance device with real fault nearby"
+category: "maintenance_decoy"
+difficulty: "medium"
+description: >
+  AGG-01 is in maintenance. The real fault is ACC-01 going down.
+  AGG-01 has overlapping blast radius with ACC-01 since ACC-01 is
+  downstream, but the engine should filter AGG-01 as a decoy.
+
+topology_override: null
+
+faults:
+  - device_id: "ACC-01"
+    fault_type: "down"
+    alarms:
+      - alarm_type: "device_unreachable"
+        severity: "critical"
+  - device_id: "SRV-01"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "connectivity_loss"
+        severity: "major"
+  - device_id: "SRV-02"
+    fault_type: "degraded"
+    alarms:
+      - alarm_type: "connectivity_loss"
+        severity: "major"
+
+ground_truth:
+  - "ACC-01"

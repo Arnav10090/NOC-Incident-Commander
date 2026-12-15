@@ -22,6 +22,7 @@ services:
       PORTKEY_MODEL: ${PORTKEY_MODEL:-@dsvertex/anthropic.claude-haiku-4-5@20251001}
     volumes:
       - ../backend:/code
+      - ../scenarios:/scenarios
     depends_on:
       - db
 
