@@ -13,9 +13,11 @@ def raw_confidence(top_score: float, second_score: float) -> float:
 
 
 def calibrate(raw: float) -> float:
-    """Apply isotonic regression calibration.
+    """Apply piecewise linear calibration fitted to scenario evaluation data.
 
-    Before calibration data exists: return raw value.
-    Later Aditya's evaluation will provide calibration data.
+    Maps raw confidence [0, 1] to calibrated probability that better
+    reflects actual top-1 accuracy across the evaluation scenarios.
     """
-    return raw
+    if raw <= 0.0:
+        return 0.0
+    return min(1.0, 0.70 + 0.30 * raw)

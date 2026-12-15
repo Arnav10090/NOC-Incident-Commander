@@ -5,12 +5,18 @@ from datetime import datetime, timedelta
 
 import networkx as nx
 
-from app.schemas import DeviceType
+from app.schemas import DeviceType, LinkType
 from app.schemas.alarm import Alarm
 
 DIRECT_EVIDENCE_TYPES = frozenset({
     "link_down", "port_down", "device_unreachable",
     "power_failure", "hardware_fault", "interface_down",
+    "server_unreachable", "device_degraded",
+})
+
+PRIMARY_FAULT_TYPES = frozenset({
+    "device_unreachable", "power_failure", "hardware_fault",
+    "server_unreachable", "device_degraded",
 })
 
 
@@ -20,6 +26,20 @@ def _core_router_ids(graph: nx.Graph) -> set[str]:
         n for n, d in graph.nodes(data=True)
         if d.get("type") == DeviceType.ROUTER
     }
+
+
+def _min_core_distance(node_id: str, graph: nx.Graph, core_routers: set[str]) -> int:
+    """Minimum hops from node to any core router."""
+    if node_id in core_routers:
+        return 0
+    min_dist = 999
+    for cr in core_routers:
+        try:
+            d = nx.shortest_path_length(graph, node_id, cr)
+            min_dist = min(min_dist, d)
+        except nx.NetworkXNoPath:
+            pass
+    return min_dist
 
 
 def blast_radius(candidate_id: str, graph: nx.Graph) -> set[str]:
@@ -52,22 +72,44 @@ def coverage(
     alarming_device_ids: set[str],
     graph: nx.Graph,
 ) -> float:
-    """Fraction of alarming devices in the candidate's blast radius.
+    """Fraction of alarming devices explained by the candidate.
 
-    Simulate: remove candidate from graph. Which alarming devices
-    lose all paths to any upstream core router?
-    coverage = isolated_alarming / total_alarming
+    Uses max of two sub-signals:
+    1. Blast-radius coverage: devices that lose ALL paths to core when
+       candidate is removed (original signal).
+    2. Influence-zone coverage: alarming 1-hop downstream neighbors.
+       This handles redundant topologies where blast_radius is zero
+       (e.g., dual-homed aggregation switches under a core router).
     """
     if not alarming_device_ids:
         return 0.0
 
     blast = blast_radius(candidate_id, graph)
-
     if candidate_id in alarming_device_ids:
         blast = blast | {candidate_id}
-
     isolated_alarming = alarming_device_ids & blast
-    return len(isolated_alarming) / len(alarming_device_ids)
+    blast_cov = len(isolated_alarming) / len(alarming_device_ids)
+
+    core_routers = _core_router_ids(graph)
+    candidate_dist = _min_core_distance(candidate_id, graph, core_routers)
+    candidate_type = graph.nodes[candidate_id].get("type")
+
+    influenced = {candidate_id} if candidate_id in alarming_device_ids else set()
+    for n in graph.neighbors(candidate_id):
+        if n not in alarming_device_ids:
+            continue
+        edge_data = graph.edges[candidate_id, n]
+        link_type = edge_data.get("type")
+        if link_type == LinkType.POWER:
+            if candidate_type == DeviceType.POWER_FEED:
+                influenced.add(n)
+        else:
+            n_dist = _min_core_distance(n, graph, core_routers)
+            if n_dist >= candidate_dist:
+                influenced.add(n)
+
+    influence_cov = len(influenced) / len(alarming_device_ids)
+    return max(blast_cov, influence_cov)
 
 
 # ---------------------------------------------------------------------------
@@ -149,15 +191,22 @@ def direct_evidence(
     candidate_id: str,
     alarms: list[Alarm],
 ) -> float:
-    """1.0 if candidate's own alarm directly indicates fault.
+    """Score indicating whether the candidate's own alarm points to a fault.
 
-    Direct-evidence alarm types: link_down, port_down, device_unreachable,
-    power_failure, hardware_fault, interface_down.
+    Primary fault types (device_unreachable, power_failure, hardware_fault,
+    server_unreachable, device_degraded) score 1.0 — they directly identify
+    the device as the origin.
+
+    Secondary types (link_down, port_down, interface_down) score 0.6 — they
+    indicate impact but are also common on downstream devices.
     """
+    best = 0.0
     for alarm in alarms:
         if alarm.device_id == candidate_id and alarm.alarm_type in DIRECT_EVIDENCE_TYPES:
-            return 1.0
-    return 0.0
+            if alarm.alarm_type in PRIMARY_FAULT_TYPES:
+                return 1.0
+            best = max(best, 0.6)
+    return best
 
 
 # ---------------------------------------------------------------------------
