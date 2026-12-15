@@ -5,7 +5,7 @@ from collections import defaultdict
 
 import networkx as nx
 
-from app.schemas.scenario import EvalSummary, Scenario, ScenarioResult
+from app.schemas.scenario import CalibrationBucket, EvalSummary, Scenario, ScenarioResult
 
 
 def top1_accuracy(results: list[ScenarioResult]) -> float:
@@ -62,6 +62,29 @@ def calibration_error(results: list[ScenarioResult]) -> float:
     return total_error / total_count if total_count > 0 else 0.0
 
 
+def calibration_buckets(results: list[ScenarioResult]) -> list[CalibrationBucket]:
+    """Return per-bucket calibration data for plotting a calibration curve."""
+    if not results:
+        return []
+
+    buckets: dict[int, list[tuple[float, bool]]] = defaultdict(list)
+    for r in results:
+        bucket_idx = min(int(r.confidence * 5), 4)
+        buckets[bucket_idx].append((r.confidence, r.top1_match))
+
+    out = []
+    for idx in sorted(buckets):
+        items = buckets[idx]
+        mean_conf = sum(c for c, _ in items) / len(items)
+        actual_acc = sum(1 for _, correct in items if correct) / len(items)
+        out.append(CalibrationBucket(
+            predicted=round(mean_conf, 4),
+            actual=round(actual_acc, 4),
+            count=len(items),
+        ))
+    return out
+
+
 def accuracy_by_category(
     results: list[ScenarioResult],
     scenarios: list[Scenario],
@@ -87,8 +110,10 @@ def accuracy_by_category(
 def compute_summary(
     results: list[ScenarioResult],
     scenarios: list[Scenario],
+    topology: nx.Graph | None = None,
 ) -> EvalSummary:
     """Aggregate all metrics into an EvalSummary."""
+    baselines = compute_baselines(scenarios, topology) if topology else {}
     return EvalSummary(
         top1_accuracy=top1_accuracy(results),
         top3_accuracy=top3_accuracy(results),
@@ -96,6 +121,8 @@ def compute_summary(
         mean_mttr_ms=int(mean_time_to_root_cause(results)),
         calibration_error=calibration_error(results),
         by_category=accuracy_by_category(results, scenarios),
+        baselines=baselines,
+        calibration_buckets=calibration_buckets(results),
     )
 
 

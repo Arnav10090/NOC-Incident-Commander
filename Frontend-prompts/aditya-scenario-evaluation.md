@@ -106,13 +106,17 @@ Two-column layout:
 Triggered by "Run All" button in header.
 
 **Progress bar:** Thin horizontal bar across full width, below header.
-`--info` fill, animating left to right. "14 / 30" count label centered above.
+`--info` fill, **indeterminate animation** (pulsing left-to-right shimmer).
+The backend `POST /api/scenarios/run-all` runs all 30 synchronously and
+returns the full `list[ScenarioResult]` in one response — there is no
+incremental progress endpoint. Show a "Running 30 scenarios..." label.
 
-**Live updates:** As each scenario runs, its card in the left list updates
-its status icon with a brief flash animation.
+**On response:** Parse the results to compute pass/partial/fail counts
+client-side. Update all scenario cards in the left list with their results
+(brief flash animation per card, staggered 50ms).
 
 **Completion:** Progress bar fills, turns `--success`. Summary toast:
-"30 scenarios complete — 26 passed, 3 partial, 1 failed".
+"30 scenarios complete — N passed, N partial, N failed".
 
 ## Evaluation & AI Controls layout
 
@@ -164,26 +168,41 @@ Target value shown in `--text-muted`.
 - Background: `--bg-surface` card with 1px border
 
 **Calibration curve (ECharts line):**
+
+**Data source:** `GET /api/evaluation/summary` returns a `calibration_buckets`
+array — each element is `{ predicted: float, actual: float, count: int }`.
+Plot these directly: `predicted` on X-axis, `actual` on Y-axis.
+
 - X-axis: predicted confidence (0-1)
 - Y-axis: actual accuracy (0-1)
 - Perfect calibration: dashed diagonal line (`--text-muted`)
-- Actual curve: solid `--chart-1`
+- Actual curve: solid `--chart-1`, plotted from `calibration_buckets`
 - Shaded area between them: `--chart-4` at 0.1 opacity (shows miscalibration)
 - Background: `--bg-surface` card
 
 **Results matrix:**
-A grid where rows = scenarios (30), columns = { Engine Top-1, Engine Top-3, Random, Most-Connected }.
+A grid where rows = scenarios (30), columns = { Engine Top-1, Engine Top-3 }.
+(Baselines are aggregate-only — no per-scenario baseline results exist, so
+the matrix shows only the engine's own predictions.)
 Cells colored: green (correct), red (wrong), gray (n/a). Cell click: navigate to that scenario.
 Small but information-dense. 10px text. Compact.
 
 **Baseline comparison table:**
 
+**Data source:** `GET /api/evaluation/summary` returns a `baselines` dict
+with keys `random_guess` and `most_connected`. Each value is a dict with
+`top1_accuracy`, `top3_accuracy`, and `mean_mrr` fields. The "Our Engine"
+row uses the top-level summary fields (`top1_accuracy`, `top3_accuracy`,
+`mean_mrr`, `mean_mttr_ms`).
+
 | Method            | Top-1 | Top-3 | MRR   | MTTR   |
 |-------------------|-------|-------|-------|--------|
 
 Rows: Our Engine (highlighted row, `--info-muted` bg), Random Guess,
-Most-Connected Heuristic, Alarm-Count Heuristic.
+Most-Connected Heuristic. (The backend provides these two baselines only;
+no Alarm-Count Heuristic baseline is computed.)
 Our row should stand out. Numbers that beat baselines: `--success` text.
+Baseline rows show "—" in the MTTR column (baselines don't compute MTTR).
 
 ## AI Controls tab
 
