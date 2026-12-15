@@ -1330,7 +1330,10 @@ main
   to `integration` or `main`
 - Devs may create sub-branches off their own branch for individual tasks
   (e.g., `dev/arnav/topology-api`), then merge back into `dev/arnav`
-- **Merge direction:** `dev/<name>` → `integration` → `main`
+- **Merge direction:** `dev/<name>` → `integration` only
+- **DO NOT touch the `main` branch.** No merges to `main`, no pushes to `main`,
+  no pulls from `main`. All work flows through `integration`. The `main` branch
+  will only be updated when the team lead explicitly merges `integration` into it.
 - When merging into `integration`, resolve any conflicts on your dev branch
   first by merging `integration` into `dev/<name>`, fixing conflicts, then
   merging `dev/<name>` into `integration`
