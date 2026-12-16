@@ -1,5 +1,12 @@
-// ABOUTME: Shared utility functions for formatting and time calculations.
-// ABOUTME: Used across all War Room components for consistent display.
+// ABOUTME: Shared utility functions for formatting, time calculations, and class merging.
+// ABOUTME: Used across all components for consistent display and styling.
+
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
 
 export function formatDuration(seconds: number): string {
   if (seconds < 60) return `${Math.round(seconds)}s`;
