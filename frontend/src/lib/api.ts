@@ -4,6 +4,13 @@
 import type { Topology, Device } from "../types/topology";
 import type { Alarm, AlarmStorm, DashboardMetrics } from "../types/alarm";
 import type { Incident, TimelineEvent } from "../types/incident";
+import type {
+  Explanation,
+  SeverityAssessment,
+  TicketDraft,
+  RunbookMatch,
+  ChatResponse,
+} from "../types/copilot";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -54,4 +61,24 @@ export const incidentsApi = {
     request<Incident>(`/incidents/${id}/escalate`, { method: "POST" }),
   getTimeline: (id: string) =>
     request<TimelineEvent[]>(`/incidents/${id}/timeline`),
+};
+
+export const copilotApi = {
+  explain: (incidentId: string) =>
+    request<Explanation>(`/copilot/explain/${incidentId}`, { method: "POST" }),
+  severity: (incidentId: string) =>
+    request<SeverityAssessment>(`/copilot/severity/${incidentId}`, {
+      method: "POST",
+    }),
+  ticket: (incidentId: string) =>
+    request<TicketDraft>(`/copilot/ticket/${incidentId}`, { method: "POST" }),
+  runbooks: (deviceType: string, faultType: string) =>
+    request<RunbookMatch[]>(
+      `/copilot/runbooks?device_type=${encodeURIComponent(deviceType)}&fault_type=${encodeURIComponent(faultType)}`
+    ),
+  chat: (incidentId: string, message: string) =>
+    request<ChatResponse>(`/copilot/chat/${incidentId}`, {
+      method: "POST",
+      body: JSON.stringify({ message }),
+    }),
 };
