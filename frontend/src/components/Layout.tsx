@@ -19,7 +19,7 @@ const NAV_ITEMS = [
 
 export default function Layout() {
   return (
-    <div style={{ display: "flex", minHeight: "100vh" }}>
+    <div style={{ display: "flex", minHeight: "100vh", width: "100%" }}>
       <nav
         style={{
           width: 64,
