@@ -4,6 +4,8 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import WarRoom from "./pages/WarRoom";
+import IncidentList from "./pages/IncidentList";
+import IncidentDetail from "./pages/IncidentDetail";
 
 export default function App() {
   return (
@@ -13,11 +15,11 @@ export default function App() {
           <Route index element={<WarRoom />} />
           <Route
             path="/incidents"
-            element={<Placeholder name="Incidents" />}
+            element={<IncidentList />}
           />
           <Route
             path="/incidents/:id"
-            element={<Placeholder name="Incident Detail" />}
+            element={<IncidentDetail />}
           />
           <Route
             path="/scenarios"
