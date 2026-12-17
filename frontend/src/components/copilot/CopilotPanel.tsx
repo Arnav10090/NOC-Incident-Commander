@@ -46,7 +46,7 @@ export default function CopilotPanel({
 
   const panelRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number; h: number } | null>(null);
 
   const topCandidate = incident.top_candidate ?? incident.candidates[0] ?? null;
   const deviceType = topCandidate?.device_type ?? "switch";
@@ -98,6 +98,9 @@ export default function CopilotPanel({
       origX: pos?.x ?? rect.left,
       origY: pos?.y ?? rect.top,
     };
+    if (!pos) {
+      setPos({ x: rect.left, y: rect.top, h: rect.height });
+    }
     document.addEventListener("mousemove", handleDragMove);
     document.addEventListener("mouseup", handleDragEnd);
   }
@@ -106,10 +109,11 @@ export default function CopilotPanel({
     if (!dragRef.current) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
-    setPos({
-      x: dragRef.current.origX + dx,
-      y: dragRef.current.origY + dy,
-    });
+    setPos((prev) => ({
+      x: dragRef.current!.origX + dx,
+      y: dragRef.current!.origY + dy,
+      h: prev?.h ?? 0,
+    }));
   }
 
   function handleDragEnd() {
@@ -119,7 +123,7 @@ export default function CopilotPanel({
   }
 
   const posStyle: React.CSSProperties = pos
-    ? { position: "fixed", left: pos.x, top: pos.y, right: "auto", bottom: "auto" }
+    ? { position: "fixed", left: pos.x, top: pos.y, right: "auto", bottom: "auto", height: pos.h }
     : { position: "fixed", right: 16, top: 16, bottom: 16 };
 
   return (
@@ -140,8 +144,6 @@ export default function CopilotPanel({
         animation: "slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
         overflow: "hidden",
         zIndex: 50,
-        maxHeight: pos ? "calc(100vh - 32px)" : undefined,
-        height: pos ? "auto" : undefined,
         ...posStyle,
       }}
     >
