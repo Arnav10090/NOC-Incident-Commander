@@ -34,7 +34,7 @@ function statusBadge(status: IncidentStatus) {
 function scoreColor(score: number): string {
   if (score >= 0.8) return "var(--success)";
   if (score >= 0.5) return "var(--warning)";
-  return "var(--text-muted)";
+  return "var(--text-secondary)";
 }
 
 export default function IncidentList() {
@@ -91,7 +91,7 @@ export default function IncidentList() {
       className="h-screen flex flex-col bg-[var(--bg-deepest)] overflow-hidden"
     >
       {/* Header + Filter tabs — compact */}
-      <div className="px-6 pt-4 pb-3 flex items-center justify-between">
+      <div className="px-6 pt-5 pb-4 flex items-center justify-between">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2.5">
             <Shield size={18} className="text-[var(--info)]" />
@@ -186,13 +186,13 @@ export default function IncidentList() {
                   onClick={() => navigate(`/incidents/${inc.id}`)}
                   className="border-b border-[var(--border-default)] cursor-pointer transition-colors duration-150 hover:bg-[var(--bg-surface)] group"
                 >
-                  <td className="px-5 py-3.5">
+                  <td className="px-5 py-[14px]">
                     <span className="font-mono text-[13px] text-[var(--text-primary)] group-hover:text-[var(--info)] transition-colors">
                       INC-{inc.id.slice(0, 8)}
                     </span>
                   </td>
-                  <td className="px-5 py-3.5">{statusBadge(inc.status)}</td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-5 py-[14px]">{statusBadge(inc.status)}</td>
+                  <td className="px-5 py-[14px]">
                     {inc.top_candidate ? (
                       <div className="flex items-center gap-2">
                         <span className="text-[13px] font-medium text-[var(--text-primary)]">
@@ -206,18 +206,18 @@ export default function IncidentList() {
                       <span className="text-[var(--text-muted)] text-[13px]">—</span>
                     )}
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-5 py-[14px]">
                     {inc.top_candidate ? (
                       <span className="font-mono text-[13px] font-semibold" style={{ color: scoreColor(inc.top_candidate.score) }}>
                         {inc.top_candidate.score.toFixed(4)}
                       </span>
                     ) : (
-                      <span className="text-[var(--text-muted)]">—</span>
+                      <span className="text-[var(--text-secondary)]">—</span>
                     )}
                   </td>
-                  <td className="px-5 py-3.5 font-mono text-[13px] text-[var(--text-secondary)] tabular-nums">{inc.alarm_count}</td>
-                  <td className="px-5 py-3.5 font-mono text-[13px] text-[var(--text-secondary)] tabular-nums">{inc.affected_device_count}</td>
-                  <td className="px-5 py-3.5 font-mono text-[12px] text-[var(--text-muted)]">{relativeTime(inc.created_at)}</td>
+                  <td className="px-5 py-[14px] font-mono text-[13px] text-[var(--text-secondary)] tabular-nums">{inc.alarm_count}</td>
+                  <td className="px-5 py-[14px] font-mono text-[13px] text-[var(--text-secondary)] tabular-nums">{inc.affected_device_count}</td>
+                  <td className="px-5 py-[14px] font-mono text-[12px] text-[var(--text-secondary)]">{relativeTime(inc.created_at)}</td>
                 </motion.tr>
               ))
             )}

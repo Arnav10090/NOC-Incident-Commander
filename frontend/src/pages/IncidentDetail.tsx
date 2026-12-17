@@ -1,37 +1,32 @@
-// ABOUTME: Incident investigation screen — 3-panel layout with proper spacing and polish.
-// ABOUTME: Composes CandidatePanel, TopologySubgraph, SignalBreakdown, Timeline, and ActionBar.
+// ABOUTME: Incident review page — full-page scrollable layout matching Manus mockup.
+// ABOUTME: Header → KPI cards → Candidates + Topology → Explanation + Actions → Timeline → Footer.
 
 import { useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, CheckCircle, AlertTriangle, XCircle, Clock, Sparkles } from "lucide-react";
+import {
+  ArrowLeft, CheckCircle, AlertTriangle, XCircle, Clock, Sparkles,
+  Bell, Users, GitFork, Timer,
+} from "lucide-react";
 import { useIncidentDetail } from "../hooks/useIncident";
 import { relativeTime } from "../lib/utils";
 import CandidatePanel from "../components/incident/CandidatePanel";
-import SignalBreakdown from "../components/incident/SignalBreakdown";
+import ExplanationPanel from "../components/incident/ExplanationPanel";
 import IncidentTimeline from "../components/incident/IncidentTimeline";
-import ActionBar from "../components/incident/ActionBar";
 import TopologySubgraph from "../components/incident/TopologySubgraph";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import { KpiCard, ConfidenceGaugeKpi } from "../components/ui/kpi-card";
 import type { IncidentStatus } from "../types/incident";
 
 function statusConfig(status: IncidentStatus) {
   const map: Record<string, { variant: "info" | "warning" | "success" | "critical"; icon: React.ReactNode; label: string }> = {
-    investigating: { variant: "info", icon: <Clock size={12} />, label: "ANALYZING" },
-    awaiting_approval: { variant: "warning", icon: <Clock size={12} />, label: "AWAITING APPROVAL" },
-    escalated: { variant: "warning", icon: <AlertTriangle size={12} />, label: "ESCALATED" },
-    approved: { variant: "success", icon: <CheckCircle size={12} />, label: "APPROVED" },
-    rejected: { variant: "critical", icon: <XCircle size={12} />, label: "REJECTED" },
+    investigating: { variant: "info", icon: <Clock size={12} />, label: "Analyzing" },
+    awaiting_approval: { variant: "warning", icon: <Clock size={12} />, label: "Awaiting approval" },
+    escalated: { variant: "warning", icon: <AlertTriangle size={12} />, label: "Escalated" },
+    approved: { variant: "success", icon: <CheckCircle size={12} />, label: "Approved" },
+    rejected: { variant: "critical", icon: <XCircle size={12} />, label: "Rejected" },
   };
   return map[status] || map.investigating;
-}
-
-function confColor(c: number): string {
-  if (c >= 0.7) return "var(--success)";
-  if (c >= 0.4) return "var(--warning)";
-  return "var(--critical)";
 }
 
 export default function IncidentDetail() {
@@ -45,7 +40,7 @@ export default function IncidentDetail() {
       setSelectedCandidateId(deviceId);
       refetchSubgraph(deviceId);
     },
-    [refetchSubgraph]
+    [refetchSubgraph],
   );
 
   const selectedCandidate =
@@ -57,81 +52,118 @@ export default function IncidentDetail() {
     setSelectedCandidateId(incident.top_candidate.device_id);
   }
 
+  /* ── Loading skeleton ── */
   if (loading) {
     return (
-      <div className="h-screen flex flex-col gap-3 p-4 bg-[var(--bg-deepest)]">
-        <div className="h-16 bg-[var(--bg-base)] rounded-lg border border-[var(--border-default)] animate-pulse" />
-        <div className="h-[72px] bg-[var(--bg-base)] rounded-lg border border-[var(--border-default)] animate-pulse" />
-        <div className="flex-1 flex gap-3">
-          <div className="w-[320px] bg-[var(--bg-base)] rounded-lg border border-[var(--border-default)] animate-pulse" />
-          <div className="flex-1 bg-[var(--bg-base)] rounded-lg border border-[var(--border-default)] animate-pulse" />
-          <div className="w-[360px] bg-[var(--bg-base)] rounded-lg border border-[var(--border-default)] animate-pulse" />
+      <div className="min-h-screen flex flex-col gap-4 py-6" style={{ background: "var(--bg-deepest)" }}>
+        <div className="h-28 rounded-lg bg-[var(--bg-surface)] animate-pulse" />
+        <div className="h-20 rounded-lg bg-[var(--bg-surface)] animate-pulse" />
+        <div className="flex flex-col min-[1200px]:flex-row gap-4 flex-1">
+          <div className="h-[400px] min-[1200px]:w-[380px] min-[1200px]:shrink-0 rounded-lg bg-[var(--bg-surface)] animate-pulse" />
+          <div className="flex-1 flex flex-col gap-4">
+            <div className="h-[300px] rounded-lg bg-[var(--bg-surface)] animate-pulse" />
+            <div className="h-[200px] rounded-lg bg-[var(--bg-surface)] animate-pulse" />
+          </div>
         </div>
-        <div className="h-24 bg-[var(--bg-base)] rounded-lg border border-[var(--border-default)] animate-pulse" />
+        <div className="h-28 rounded-lg bg-[var(--bg-surface)] animate-pulse" />
       </div>
     );
   }
 
+  /* ── Error state ── */
   if (error || !incident) {
     return (
       <div className="h-screen flex items-center justify-center flex-col gap-5 text-[var(--text-muted)]">
         <div className="text-base">{error || "Incident not found"}</div>
-        <Button variant="ghost" onClick={() => navigate("/incidents")}>
-          ← Back to Incidents
-        </Button>
+        <Button variant="ghost" onClick={() => navigate("/incidents")}>← Back to Incidents</Button>
       </div>
     );
   }
 
   const st = statusConfig(incident.status);
-  const topConf = incident.top_candidate?.confidence ?? 0;
+  const topName = incident.top_candidate?.device_name;
+  const topoDeviceCount = subgraph?.devices.length ?? 0;
+  const topoLinkCount = subgraph?.links.length ?? 0;
+  const alarmingIds = new Set(incident.candidates.filter((c) => c.signals.direct_evidence > 0).map((c) => c.device_id));
+  const alarmingCount = subgraph ? subgraph.devices.filter((d) => alarmingIds.has(d.id)).length : 0;
+  const healthyCount = topoDeviceCount - alarmingCount;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className={`h-screen flex flex-col gap-3 p-4 bg-[var(--bg-deepest)] overflow-hidden ${
-        incident.status === "approved" || incident.status === "rejected" ? "opacity-90" : ""
-      }`}
+      className="min-h-screen flex flex-col gap-5 py-6"
+      style={{
+        background: "var(--bg-deepest)",
+        opacity: incident.status === "approved" || incident.status === "rejected" ? 0.9 : 1,
+      }}
     >
-      {/* Header bar */}
-      <div className="flex items-center justify-between px-5 h-16 bg-[var(--bg-base)] border border-[var(--border-default)] rounded-lg shrink-0">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => navigate("/incidents")}
-            data-testid="back-btn"
-            className="bg-transparent border-none text-[var(--text-muted)] cursor-pointer p-1.5 flex items-center hover:text-[var(--text-primary)] transition-colors rounded-md hover:bg-[var(--bg-surface)]"
-          >
-            <ArrowLeft size={18} />
-          </button>
-          <div className="w-px h-6 bg-[var(--border-default)]" />
-          <span className="font-mono text-lg font-semibold text-[var(--text-primary)]">
-            INC-{incident.id.slice(0, 8)}
-          </span>
-          <Badge variant={st.variant} icon={st.icon}>{st.label}</Badge>
+      {/* ════════════════════════════════════════════════
+          SECTION 1: Breadcrumbs + Header
+         ════════════════════════════════════════════════ */}
+      <div>
+        {/* Breadcrumbs */}
+
+        {/* Header block */}
+        <div className="flex flex-col min-[900px]:flex-row min-[900px]:items-start min-[900px]:justify-between gap-4">
+          <div>
+            <div className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--info)] mb-2">Network Incident</div>
+            <div className="flex items-center gap-4 flex-wrap">
+              <h1 className="text-[22px] font-bold text-[var(--text-primary)] leading-tight">Incident review</h1>
+              <span className="font-mono text-[13px] rounded-md bg-[var(--bg-overlay)] text-[var(--text-secondary)] border border-[var(--border-default)]/40" style={{ padding: '8px 16px' }}>
+                INC-{incident.id.slice(0, 8)}
+              </span>
+              <Badge variant={st.variant} icon={st.icon}>{st.label}</Badge>
+            </div>
+            <p className="text-[13px] text-[var(--text-muted)] mt-2">
+              Review the root-cause analysis and evidence before making a decision.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <Button variant="ghost" size="sm" className="gap-2" style={{ padding: '10px 20px' }} onClick={() => navigate("/incidents")}>
+              <ArrowLeft size={14} /> All incidents
+            </Button>
+            <Button variant="ghost-ai" size="sm" className="gap-2 rounded-lg font-semibold" style={{ padding: '10px 20px' }}>
+              <Sparkles size={14} /> Copilot
+            </Button>
+          </div>
         </div>
-        <Button variant="ghost-ai" size="sm">
-          <Sparkles size={14} /> Copilot
-        </Button>
       </div>
 
-      {/* KPI strip */}
-      <div className="flex gap-px bg-[var(--border-default)] rounded-lg overflow-hidden shrink-0">
-        <KpiCard label="Active Alarms" value={incident.alarm_count} className="py-3.5" />
-        <KpiCard label="Affected Devices" value={incident.affected_device_count} className="py-3.5" />
-        <KpiCard label="Top Score" value={incident.top_candidate?.score.toFixed(4) || "—"} className="py-3.5" />
-        {topConf > 0 ? (
-          <ConfidenceGaugeKpi label="Confidence" value={topConf} className="py-3.5" />
-        ) : (
-          <KpiCard label="Confidence" value="—" className="py-3.5" />
-        )}
-        <KpiCard
-          label="Storm Duration"
-          value={relativeTime(incident.created_at).replace(" ago", "")}
-          sub={`since ${new Date(incident.created_at).toLocaleTimeString("en-US", { hour12: false })} UTC`}
-          className="py-3.5"
-        />
+      {/* ════════════════════════════════════════════════
+          SECTION 2: KPI Cards
+         ════════════════════════════════════════════════ */}
+      <div className="grid grid-cols-1 min-[500px]:grid-cols-2 min-[1000px]:grid-cols-4 gap-4">
+        {[
+          { icon: Bell, color: "var(--critical)", bg: "var(--critical-muted)", label: "Alarms in storm", value: String(incident.alarm_count).padStart(2, "0"), suffix: null, sub: "Correlated alarm events" },
+          { icon: Users, color: "var(--warning)", bg: "var(--warning-muted)", label: "Affected devices", value: String(incident.affected_device_count).padStart(2, "0"), suffix: null, sub: "Devices reporting alarms" },
+          { icon: GitFork, color: "var(--info)", bg: "var(--info-muted)", label: "Topology scope", value: String(topoDeviceCount), suffix: "devices", sub: "Devices in incident subgraph" },
+          { icon: Timer, color: "var(--success)", bg: "var(--success-muted)", label: "Incident duration", value: relativeTime(incident.created_at).replace(" ago", ""), suffix: "active", sub: `Since ${new Date(incident.created_at).toLocaleTimeString("en-US", { hour12: false })} UTC` },
+        ].map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <div
+              key={kpi.label}
+              style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 16 }}
+              className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]/25"
+            >
+              <div
+                style={{ width: 40, height: 40, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, background: kpi.bg }}
+              >
+                <Icon size={18} style={{ color: kpi.color }} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div className="text-[11px] text-[var(--text-muted)] font-medium" style={{ marginBottom: 4 }}>{kpi.label}</div>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                  <span className="font-mono text-[28px] font-bold text-[var(--text-primary)] tabular-nums leading-none">{kpi.value}</span>
+                  {kpi.suffix && <span className="text-[13px] text-[var(--text-muted)]">{kpi.suffix}</span>}
+                </div>
+                <div className="text-[10px] text-[var(--text-muted)]" style={{ marginTop: 8 }}>{kpi.sub}</div>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* Status banners */}
@@ -139,46 +171,70 @@ export default function IncidentDetail() {
         <motion.div
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: "auto", opacity: 1 }}
-          transition={{ duration: 0.3 }}
-          className="flex items-center gap-2.5 px-5 py-3 bg-[var(--success-muted)] border border-[var(--success)] rounded-lg text-[var(--success)] text-[13px] font-medium shrink-0"
+          className="flex items-center gap-2.5 px-5 py-3 bg-[var(--success-muted)] rounded-lg text-[var(--success)] text-[13px] font-medium"
         >
-          <CheckCircle size={16} /> Root cause approved — {incident.top_candidate?.device_name}
+          <CheckCircle size={16} /> Root cause approved — {topName}
         </motion.div>
       )}
       {incident.status === "rejected" && (
         <motion.div
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: "auto", opacity: 1 }}
-          transition={{ duration: 0.3 }}
-          className="flex items-center gap-2.5 px-5 py-3 bg-[var(--critical-muted)] border border-[var(--critical)] rounded-lg text-[var(--critical)] text-[13px] font-medium shrink-0"
+          className="flex items-center gap-2.5 px-5 py-3 bg-[var(--critical-muted)] rounded-lg text-[var(--critical)] text-[13px] font-medium"
         >
           <XCircle size={16} /> Analysis rejected
         </motion.div>
       )}
 
-      {/* Three-column layout */}
-      <div className="flex-1 flex gap-3 min-h-0">
-        <CandidatePanel
-          candidates={incident.candidates}
-          selectedId={selectedCandidateId}
-          onSelect={handleSelectCandidate}
-        />
+      {/* ════════════════════════════════════════════════
+          SECTION 3: Candidates
+         ════════════════════════════════════════════════ */}
+      <CandidatePanel
+        candidates={incident.candidates}
+        selectedId={selectedCandidateId}
+        onSelect={handleSelectCandidate}
+        className="max-h-[700px]"
+      />
+
+      {/* ════════════════════════════════════════════════
+          SECTION 4: Topology
+         ════════════════════════════════════════════════ */}
+      <div style={{ height: 480 }}>
         <TopologySubgraph
           topology={subgraph}
           selectedCandidateId={selectedCandidateId}
-          alarmingDeviceIds={new Set(incident.candidates.filter(c => c.signals.direct_evidence > 0).map(c => c.device_id))}
+          alarmingDeviceIds={alarmingIds}
+          alarmingCount={alarmingCount}
+          healthyCount={healthyCount}
+          linkCount={topoLinkCount}
         />
-        <SignalBreakdown candidate={selectedCandidate} />
       </div>
 
-      {/* Bottom: Timeline + Action Bar */}
-      <div className="flex gap-3 shrink-0">
-        <IncidentTimeline events={timeline} />
-        <ActionBar
-          incident={incident}
-          onUpdate={setIncident}
-          onTimelineRefresh={refetchTimeline}
-        />
+      {/* ════════════════════════════════════════════════
+          SECTION 5: Explanation + Confidence + Actions
+         ════════════════════════════════════════════════ */}
+      <ExplanationPanel
+        candidate={selectedCandidate}
+        totalCandidates={incident.candidates.length}
+        topConfidence={incident.top_candidate?.confidence}
+        incident={incident}
+        onUpdate={setIncident}
+        onTimelineRefresh={refetchTimeline}
+        topCandidateName={topName}
+        alarmingDeviceCount={incident.affected_device_count}
+      />
+
+      {/* ════════════════════════════════════════════════
+          SECTION 5: Timeline
+         ════════════════════════════════════════════════ */}
+      <IncidentTimeline events={timeline} />
+
+      {/* ════════════════════════════════════════════════
+          Footer
+         ════════════════════════════════════════════════ */}
+      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] px-1 pb-2">
+        <span>AI recommendations are decision support. Final approval rests with the incident commander.</span>
+        <span>Updated moments ago</span>
       </div>
     </motion.div>
   );

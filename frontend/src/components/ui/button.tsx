@@ -32,9 +32,11 @@ const variants: Record<string, string> = {
     "active:bg-[#ef4444]/15",
   ].join(" "),
   "ghost-ai": [
-    "bg-[var(--ai-muted)] text-[var(--ai)]",
-    "border border-[var(--ai)]/30",
-    "hover:border-[var(--ai)]/50 hover:bg-[var(--ai)]/10",
+    "bg-gradient-to-r from-[var(--ai-muted)] to-[var(--ai)]/[0.08] text-[var(--ai)]",
+    "border border-[var(--ai)]/25",
+    "shadow-[0_0_12px_rgba(167,139,250,0.12)]",
+    "hover:border-[var(--ai)]/50 hover:shadow-[0_0_16px_rgba(167,139,250,0.22)] hover:from-[var(--ai)]/[0.12] hover:to-[var(--ai)]/[0.06]",
+    "active:shadow-[0_0_8px_rgba(167,139,250,0.15)]",
   ].join(" "),
 };
 

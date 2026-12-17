@@ -72,7 +72,7 @@ export default function Layout() {
         ))}
       </nav>
 
-      <main style={{ flex: 1, overflow: "hidden" }}>
+      <main style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "0 24px" }}>
         <Outlet />
       </main>
     </div>

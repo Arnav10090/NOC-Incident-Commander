@@ -131,39 +131,55 @@ function IncidentNode({ data }: NodeProps) {
 
 const nodeTypes = { incidentDevice: IncidentNode };
 
-function Legend({ deviceCount, linkCount, alarmingCount }: { deviceCount: number; linkCount: number; alarmingCount: number }) {
-  const items: Array<{ type: DeviceType; label: string }> = [
+function Legend() {
+  const statusItems = [
+    { color: "#3B82F6", label: "Selected candidate", filled: true },
+    { color: "#EF4444", label: "Alarming device", filled: false },
+    { color: "#64748B", label: "Healthy device", filled: false },
+  ];
+  const typeItems: Array<{ type: DeviceType; label: string }> = [
     { type: "router", label: "Router" },
     { type: "switch", label: "Switch" },
     { type: "olt", label: "OLT" },
     { type: "server", label: "Server" },
-    { type: "power_feed", label: "Power" },
+    { type: "power_feed", label: "Power feed" },
   ];
   return (
     <div style={{
       position: "absolute",
-      top: 12,
-      left: 12,
+      bottom: 12,
+      left: 16,
+      right: 16,
       display: "flex",
-      gap: 12,
-      background: "rgba(7, 9, 15, 0.85)",
-      border: "1px solid #1E293B",
-      borderRadius: 4,
-      padding: "6px 12px",
+      justifyContent: "space-between",
+      alignItems: "center",
       zIndex: 5,
     }}>
-      {items.map(({ type, label }) => (
-        <div key={type} style={{ display: "flex", alignItems: "center", gap: 5 }}>
-          <div style={{
-            width: 10,
-            height: 10,
-            borderRadius: "50%",
-            border: `2px solid ${DEVICE_COLORS[type]}`,
-            background: "#111827",
-          }} />
-          <span style={{ fontSize: 10, color: "#94A3B8" }}>{label}</span>
+      <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+        {statusItems.map(({ color, label, filled }) => (
+          <div key={label} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <div style={{
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              background: filled ? color : "transparent",
+              border: `2px solid ${color}`,
+            }} />
+            <span style={{ fontSize: 11, color: "#94A3B8" }}>{label}</span>
+          </div>
+        ))}
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ width: 20, borderTop: "2px dashed #F59E0B" }} />
+          <span style={{ fontSize: 11, color: "#94A3B8" }}>Power link</span>
         </div>
-      ))}
+      </div>
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        {typeItems.map(({ type, label }, i) => (
+          <span key={type} style={{ fontSize: 11, color: "#64748B" }}>
+            {label}{i < typeItems.length - 1 ? " ·" : ""}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -172,9 +188,12 @@ interface Props {
   topology: Topology | null;
   selectedCandidateId: string | null;
   alarmingDeviceIds: Set<string>;
+  alarmingCount?: number;
+  healthyCount?: number;
+  linkCount?: number;
 }
 
-export default function TopologySubgraph({ topology, selectedCandidateId, alarmingDeviceIds }: Props) {
+export default function TopologySubgraph({ topology, selectedCandidateId, alarmingDeviceIds, alarmingCount, healthyCount, linkCount }: Props) {
   const { nodes, edges, stats } = useMemo(() => {
     if (!topology) return { nodes: [], edges: [], stats: { devices: 0, links: 0, alarming: 0 } };
 
@@ -237,10 +256,12 @@ export default function TopologySubgraph({ topology, selectedCandidateId, alarmi
     <div
       data-testid="topology-subgraph"
       style={{
-        flex: 1,
-        background: "var(--bg-base)",
-        border: "1px solid var(--border-default)",
+        flex: "1 1 0%",
+        minWidth: 0,
+        height: "100%",
+        background: "var(--bg-surface)",
         borderRadius: 8,
+        border: "1px solid rgba(30,41,59,0.25)",
         position: "relative",
         overflow: "hidden",
       }}
@@ -249,16 +270,46 @@ export default function TopologySubgraph({ topology, selectedCandidateId, alarmi
       <div style={{
         position: "absolute",
         top: 12,
-        right: 12,
+        left: 16,
+        right: 16,
         zIndex: 5,
-        fontSize: 10,
-        color: "var(--text-muted)",
-        fontFamily: "'JetBrains Mono', monospace",
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "flex-start",
       }}>
-        {stats.devices} devices · {stats.links} links · {stats.alarming} alarming
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
+            Incident topology
+          </div>
+          <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2, fontFamily: "'JetBrains Mono', monospace" }}>
+            {stats.devices} devices · {linkCount ?? stats.links} connections · selected candidate highlighted
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          {alarmingCount !== undefined && (
+            <span style={{
+              fontSize: 11, fontFamily: "'JetBrains Mono', monospace",
+              color: "var(--critical)", background: "var(--critical-muted)",
+              border: "1px solid rgba(239,68,68,0.2)", borderRadius: 6,
+              padding: "3px 10px", fontWeight: 600,
+            }}>
+              {String(alarmingCount).padStart(2, "0")} alarming
+            </span>
+          )}
+          {healthyCount !== undefined && (
+            <span style={{
+              fontSize: 11, fontFamily: "'JetBrains Mono', monospace",
+              color: "var(--text-secondary)", background: "var(--bg-overlay)",
+              border: "1px solid rgba(30,41,59,0.5)", borderRadius: 6,
+              padding: "3px 10px", fontWeight: 600,
+            }}>
+              {healthyCount} healthy
+            </span>
+          )}
+        </div>
       </div>
 
-      <Legend deviceCount={stats.devices} linkCount={stats.links} alarmingCount={stats.alarming} />
+      <Legend />
 
       <ReactFlowProvider>
         <ReactFlow
