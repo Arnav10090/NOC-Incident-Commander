@@ -1,8 +1,8 @@
-// ABOUTME: Draggable floating AI Copilot overlay panel positioned on right 1/3 of screen.
-// ABOUTME: Fetches explanation, severity, ticket, and runbooks on mount, hosts chat overlay.
+// ABOUTME: Draggable floating AI Copilot overlay with minimize/maximize and visual insights.
+// ABOUTME: Fetches copilot data once, caches results, provides tabbed insights + chat interface.
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { X, Sparkles, GripHorizontal } from "lucide-react";
+import { X, Sparkles, GripHorizontal, Minimize2, Maximize2 } from "lucide-react";
 import type { Incident } from "../../types/incident";
 import type {
   Explanation,
@@ -21,6 +21,7 @@ import CopilotChat from "./CopilotChat";
 interface CopilotPanelProps {
   incident: Incident;
   onClose: () => void;
+  onMinimize: () => void;
   chatMessages: ChatMessage[];
   onChatMessagesChange: (messages: ChatMessage[]) => void;
 }
@@ -28,6 +29,7 @@ interface CopilotPanelProps {
 export default function CopilotPanel({
   incident,
   onClose,
+  onMinimize,
   chatMessages,
   onChatMessagesChange,
 }: CopilotPanelProps) {
@@ -43,6 +45,7 @@ export default function CopilotPanel({
   const [hasFetched, setHasFetched] = useState(false);
 
   const [activeTab, setActiveTab] = useState<"insights" | "chat">("insights");
+  const [isMaximized, setIsMaximized] = useState(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
@@ -90,6 +93,7 @@ export default function CopilotPanel({
   }, [fetchAll]);
 
   function handleDragStart(e: React.MouseEvent) {
+    if (isMaximized) return;
     if (!panelRef.current) return;
     const rect = panelRef.current.getBoundingClientRect();
     dragRef.current = {
@@ -122,21 +126,31 @@ export default function CopilotPanel({
     document.removeEventListener("mouseup", handleDragEnd);
   }
 
-  const posStyle: React.CSSProperties = pos
-    ? { position: "fixed", left: pos.x, top: pos.y, right: "auto", bottom: "auto", height: pos.h }
-    : { position: "fixed", right: 16, top: 16, bottom: 16 };
+  function toggleMaximize() {
+    setIsMaximized(!isMaximized);
+    setPos(null);
+  }
+
+  const posStyle: React.CSSProperties = isMaximized
+    ? { position: "fixed", right: 0, top: 0, bottom: 0, width: "50vw", minWidth: 500, borderRadius: 0 }
+    : pos
+      ? { position: "fixed", left: pos.x, top: pos.y, right: "auto", bottom: "auto", height: pos.h }
+      : { position: "fixed", right: 16, top: 16, bottom: 16 };
+
+  const confidence = topCandidate?.confidence ?? 0;
+  const confPct = Math.round(confidence * 100);
 
   return (
     <div
       ref={panelRef}
       style={{
-        width: "min(480px, 33vw)",
-        minWidth: 400,
+        width: isMaximized ? undefined : "min(480px, 33vw)",
+        minWidth: isMaximized ? undefined : 400,
         display: "flex",
         flexDirection: "column",
-        background: "rgba(17, 24, 39, 0.82)",
-        backdropFilter: "blur(20px) saturate(1.4)",
-        WebkitBackdropFilter: "blur(20px) saturate(1.4)",
+        background: "rgba(17, 24, 39, 0.85)",
+        backdropFilter: "blur(24px) saturate(1.4)",
+        WebkitBackdropFilter: "blur(24px) saturate(1.4)",
         border: "1px solid rgba(167, 139, 250, 0.15)",
         borderLeft: "2px solid var(--ai)",
         borderRadius: 16,
@@ -144,13 +158,14 @@ export default function CopilotPanel({
         animation: "slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
         overflow: "hidden",
         zIndex: 50,
+        transition: "width 0.3s, min-width 0.3s, border-radius 0.3s",
         ...posStyle,
       }}
     >
-      {/* Drag handle + header */}
+      {/* Header */}
       <div
         style={{
-          padding: "12px 16px 10px",
+          padding: "10px 16px 10px",
           borderBottom: "1px solid rgba(255,255,255,0.05)",
           background: "linear-gradient(to bottom, rgba(167,139,250,0.08), transparent)",
           flexShrink: 0,
@@ -162,78 +177,99 @@ export default function CopilotPanel({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            cursor: "grab",
-            padding: "2px 0 8px",
+            cursor: isMaximized ? "default" : "grab",
+            padding: "2px 0 6px",
           }}
         >
-          <GripHorizontal size={16} style={{ color: "var(--text-muted)", opacity: 0.5 }} />
+          <GripHorizontal size={14} style={{ color: "var(--text-muted)", opacity: 0.4 }} />
         </div>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 10,
+                width: 30,
+                height: 30,
+                borderRadius: 9,
                 background: "var(--ai-muted)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Sparkles size={16} style={{ color: "var(--ai)" }} />
+              <Sparkles size={15} style={{ color: "var(--ai)" }} />
             </div>
             <div>
-              <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
                 AI Copilot
               </div>
               <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 1 }}>
-                AI-generated content — verify before acting
+                Verify before acting
               </div>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 8,
-              background: "var(--bg-overlay)",
-              border: "1px solid var(--border-default)",
-              cursor: "pointer",
-              color: "var(--text-muted)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              transition: "all 0.15s",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "var(--critical-muted)";
-              e.currentTarget.style.color = "var(--critical)";
-              e.currentTarget.style.borderColor = "var(--critical)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "var(--bg-overlay)";
-              e.currentTarget.style.color = "var(--text-muted)";
-              e.currentTarget.style.borderColor = "var(--border-default)";
-            }}
-          >
-            <X size={14} />
-          </button>
+          <div style={{ display: "flex", gap: 4 }}>
+            <HeaderBtn
+              onClick={onMinimize}
+              title="Minimize"
+              icon={<Minimize2 size={13} />}
+            />
+            <HeaderBtn
+              onClick={toggleMaximize}
+              title={isMaximized ? "Restore" : "Maximize"}
+              icon={<Maximize2 size={13} />}
+            />
+            <HeaderBtn
+              onClick={onClose}
+              title="Close"
+              icon={<X size={13} />}
+              danger
+            />
+          </div>
         </div>
 
-        {/* Tab switcher */}
+        {/* Summary strip */}
+        {!loadingExplanation && topCandidate && (
+          <div
+            style={{
+              display: "flex",
+              gap: 8,
+              marginTop: 10,
+              padding: "8px 10px",
+              borderRadius: 8,
+              background: "rgba(255,255,255,0.03)",
+              border: "1px solid rgba(255,255,255,0.04)",
+            }}
+          >
+            <MiniStat
+              label="Confidence"
+              value={`${confPct}%`}
+              color={confPct >= 70 ? "var(--success)" : confPct >= 40 ? "var(--warning)" : "var(--critical)"}
+              bar={confidence}
+            />
+            <MiniStat
+              label="Severity"
+              value={severity?.severity ?? "..."}
+              color={severity?.severity === "P1" ? "var(--critical)" : severity?.severity === "P2" ? "var(--warning)" : "var(--info)"}
+            />
+            <MiniStat
+              label="Alarms"
+              value={String(incident.alarm_count)}
+              color="var(--critical)"
+            />
+            <MiniStat
+              label="Devices"
+              value={String(incident.affected_device_count)}
+              color="var(--info)"
+            />
+          </div>
+        )}
+
+        {/* Tabs */}
         <div
           style={{
             display: "flex",
             gap: 2,
-            marginTop: 12,
+            marginTop: 10,
             padding: 3,
             borderRadius: 10,
             background: "var(--bg-base)",
@@ -265,13 +301,7 @@ export default function CopilotPanel({
 
       {/* Content */}
       {activeTab === "insights" ? (
-        <div
-          style={{
-            flex: 1,
-            overflowY: "auto",
-            minHeight: 0,
-          }}
-        >
+        <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
           <ExplanationSection
             explanation={explanation}
             candidate={topCandidate}
@@ -292,6 +322,99 @@ export default function CopilotPanel({
           messages={chatMessages}
           onMessagesChange={onChatMessagesChange}
         />
+      )}
+    </div>
+  );
+}
+
+function HeaderBtn({
+  onClick,
+  title,
+  icon,
+  danger,
+}: {
+  onClick: () => void;
+  title: string;
+  icon: React.ReactNode;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      style={{
+        width: 26,
+        height: 26,
+        borderRadius: 7,
+        background: "var(--bg-overlay)",
+        border: "1px solid var(--border-default)",
+        cursor: "pointer",
+        color: "var(--text-muted)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        transition: "all 0.15s",
+      }}
+      onMouseEnter={(e) => {
+        if (danger) {
+          e.currentTarget.style.background = "var(--critical-muted)";
+          e.currentTarget.style.color = "var(--critical)";
+          e.currentTarget.style.borderColor = "var(--critical)";
+        } else {
+          e.currentTarget.style.background = "var(--ai-muted)";
+          e.currentTarget.style.color = "var(--ai)";
+          e.currentTarget.style.borderColor = "var(--ai)";
+        }
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.background = "var(--bg-overlay)";
+        e.currentTarget.style.color = "var(--text-muted)";
+        e.currentTarget.style.borderColor = "var(--border-default)";
+      }}
+    >
+      {icon}
+    </button>
+  );
+}
+
+function MiniStat({
+  label,
+  value,
+  color,
+  bar,
+}: {
+  label: string;
+  value: string;
+  color: string;
+  bar?: number;
+}) {
+  return (
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
+      <div style={{ fontSize: 9, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+        {label}
+      </div>
+      <div
+        style={{
+          fontSize: 14,
+          fontWeight: 700,
+          fontFamily: "'JetBrains Mono', monospace",
+          color,
+        }}
+      >
+        {value}
+      </div>
+      {bar !== undefined && (
+        <div style={{ height: 3, borderRadius: 2, background: "var(--bg-overlay)", overflow: "hidden" }}>
+          <div
+            style={{
+              height: "100%",
+              width: `${bar * 100}%`,
+              borderRadius: 2,
+              background: color,
+              transition: "width 0.6s ease-out",
+            }}
+          />
+        </div>
       )}
     </div>
   );

@@ -347,10 +347,9 @@ export default function CopilotChat({
                 >
                   <Markdown text={msg.content} />
                 </div>
-                {(msg.model || msg.latency_ms) && (
-                  <div style={{ display: "flex", gap: 4, paddingLeft: 2 }}>
-                    {msg.model && <AiBadge>{msg.model}</AiBadge>}
-                    {msg.latency_ms && <AiBadge>{(msg.latency_ms / 1000).toFixed(1)}s</AiBadge>}
+                {msg.latency_ms && (
+                  <div style={{ fontSize: 10, color: "var(--text-muted)", paddingLeft: 2 }}>
+                    {(msg.latency_ms / 1000).toFixed(1)}s
                   </div>
                 )}
               </div>
