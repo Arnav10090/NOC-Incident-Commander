@@ -12,25 +12,36 @@ interface TicketDraftSectionProps {
   loading: boolean;
 }
 
-function stripMarkdown(text: string): string {
+function stripToPlainText(text: string): string {
   let cleaned = text;
-  // Remove code block wrappers (```json ... ```)
+  // If the entire text looks like JSON, extract the description field
+  try {
+    const parsed = JSON.parse(cleaned);
+    if (typeof parsed === "object" && parsed.description) return parsed.description;
+    if (typeof parsed === "object" && parsed.title) return parsed.title;
+  } catch { /* not pure JSON */ }
+  // Remove code blocks entirely (```json ... ```)
   cleaned = cleaned.replace(/```[\s\S]*?```/g, (match) => {
     const inner = match.replace(/^```\w*\n?/, "").replace(/\n?```$/, "");
     try {
       const parsed = JSON.parse(inner);
       if (typeof parsed === "object" && parsed.description) return parsed.description;
       if (typeof parsed === "object" && parsed.title) return parsed.title;
-    } catch { /* not JSON, keep as-is */ }
+    } catch { /* not JSON */ }
     return inner;
   });
-  // Strip remaining markdown syntax
+  // Strip markdown syntax
   cleaned = cleaned.replace(/\*\*\*(.*?)\*\*\*/g, "$1");
   cleaned = cleaned.replace(/\*\*(.*?)\*\*/g, "$1");
   cleaned = cleaned.replace(/\*(.*?)\*/g, "$1");
   cleaned = cleaned.replace(/^#{1,4}\s+/gm, "");
   cleaned = cleaned.replace(/^[>\-*]\s+/gm, "");
   cleaned = cleaned.replace(/`([^`]+)`/g, "$1");
+  // Remove table-like lines
+  cleaned = cleaned.replace(/^\|.*\|$/gm, "");
+  cleaned = cleaned.replace(/^[\s|:-]+$/gm, "");
+  // Collapse multiple blank lines
+  cleaned = cleaned.replace(/\n{3,}/g, "\n\n");
   return cleaned.trim();
 }
 
@@ -95,8 +106,8 @@ export default function TicketDraftSection({
   const [copied, setCopied] = useState(false);
 
   if (ticket && !initialized) {
-    setTitle(stripMarkdown(ticket.title));
-    setDescription(stripMarkdown(ticket.description));
+    setTitle(stripToPlainText(ticket.title));
+    setDescription(stripToPlainText(ticket.description));
     setImpact(ticket.impact);
     setUrgency(ticket.urgency);
     setAffectedCis([...ticket.affected_cis]);

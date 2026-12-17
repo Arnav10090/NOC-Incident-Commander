@@ -132,13 +132,13 @@ export default function IncidentDetail() {
             padding: "10px 20px",
             margin: "0 4px",
             borderRadius: 12,
-            border: copilotOpen
+            border: (copilotOpen || copilotMinimized)
               ? "1px solid var(--ai)"
               : "1px solid var(--border-default)",
-            background: copilotOpen
+            background: (copilotOpen || copilotMinimized)
               ? "var(--ai-muted)"
               : "var(--bg-surface)",
-            color: copilotOpen ? "var(--ai)" : "var(--text-secondary)",
+            color: (copilotOpen || copilotMinimized) ? "var(--ai)" : "var(--text-secondary)",
             cursor: "pointer",
             fontSize: 14,
             fontWeight: 600,
@@ -146,14 +146,14 @@ export default function IncidentDetail() {
             letterSpacing: "0.01em",
           }}
           onMouseEnter={(e) => {
-            if (!copilotOpen) {
+            if (!copilotOpen && !copilotMinimized) {
               e.currentTarget.style.borderColor = "var(--ai)";
               e.currentTarget.style.color = "var(--ai)";
               e.currentTarget.style.background = "var(--ai-muted)";
             }
           }}
           onMouseLeave={(e) => {
-            if (!copilotOpen) {
+            if (!copilotOpen && !copilotMinimized) {
               e.currentTarget.style.borderColor = "var(--border-default)";
               e.currentTarget.style.color = "var(--text-secondary)";
               e.currentTarget.style.background = "var(--bg-surface)";
@@ -162,6 +162,17 @@ export default function IncidentDetail() {
         >
           <Sparkles size={16} />
           AI Copilot
+          {copilotMinimized && (
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: "50%",
+                background: "var(--ai)",
+                animation: "pulse 2s ease-in-out infinite",
+              }}
+            />
+          )}
           {chatMessages.length > 0 && (
             <span
               style={{
@@ -275,47 +286,6 @@ export default function IncidentDetail() {
         </div>
       </div>
 
-      {/* Minimized pill */}
-      {copilotMinimized && (
-        <button
-          onClick={() => setCopilotMinimized(false)}
-          style={{
-            position: "fixed",
-            bottom: 20,
-            right: 20,
-            zIndex: 45,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "10px 18px",
-            borderRadius: 24,
-            border: "1px solid var(--ai)",
-            background: "rgba(17, 24, 39, 0.9)",
-            backdropFilter: "blur(16px)",
-            color: "var(--ai)",
-            cursor: "pointer",
-            fontSize: 13,
-            fontWeight: 600,
-            boxShadow: "0 4px 20px rgba(0,0,0,0.5), 0 0 0 1px rgba(167,139,250,0.15)",
-            animation: "slideInRight 0.2s ease-out",
-            transition: "transform 0.15s",
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.05)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.transform = "scale(1)"; }}
-        >
-          <Sparkles size={15} />
-          AI Copilot
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: "var(--ai)",
-              animation: "pulse 2s ease-in-out infinite",
-            }}
-          />
-        </button>
-      )}
     </motion.div>
   );
 }
