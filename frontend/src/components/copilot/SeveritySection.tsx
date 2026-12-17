@@ -25,7 +25,7 @@ export default function SeveritySection({
   severity,
   loading,
 }: SeveritySectionProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [override, setOverride] = useState<string | null>(null);
 
   const activePriority = override ?? severity?.severity ?? "P3";
@@ -83,7 +83,6 @@ export default function SeveritySection({
             </span>
           ) : severity ? (
             <>
-              <AiBadge>{severity.model}</AiBadge>
               <span
                 style={{
                   display: "inline-flex",

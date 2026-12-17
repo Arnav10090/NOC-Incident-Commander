@@ -3,7 +3,7 @@
 
 import { useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { ArrowLeft, CheckCircle, AlertTriangle, XCircle, Clock, Sparkles } from "lucide-react";
 import { useIncidentDetail } from "../hooks/useIncident";
 import { relativeTime } from "../lib/utils";
@@ -240,27 +240,28 @@ export default function IncidentDetail() {
         />
       </div>
 
-      {/* Floating copilot overlay */}
-      <AnimatePresence>
-        {copilotOpen && (
-          <motion.div
-            initial={{ opacity: 0, x: 40, scale: 0.97 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: 40, scale: 0.97 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            style={{ position: "fixed", inset: 0, zIndex: 40, pointerEvents: "none" }}
-          >
-            <div style={{ pointerEvents: "auto", height: "100%" }}>
-              <CopilotPanel
-                incident={incident}
-                onClose={() => setCopilotOpen(false)}
-                chatMessages={chatMessages}
-                onChatMessagesChange={setChatMessages}
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Floating copilot overlay — always mounted to preserve state */}
+      <div
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: 40,
+          pointerEvents: "none",
+          opacity: copilotOpen ? 1 : 0,
+          transform: copilotOpen ? "translateX(0)" : "translateX(40px)",
+          transition: "opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
+          visibility: copilotOpen ? "visible" : "hidden",
+        }}
+      >
+        <div style={{ pointerEvents: copilotOpen ? "auto" : "none", height: "100%" }}>
+          <CopilotPanel
+            incident={incident}
+            onClose={() => setCopilotOpen(false)}
+            chatMessages={chatMessages}
+            onChatMessagesChange={setChatMessages}
+          />
+        </div>
+      </div>
     </motion.div>
   );
 }

@@ -120,7 +120,7 @@ export default function RunbookSection({
   faultType,
   loading,
 }: RunbookSectionProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
 
   return (
     <div
