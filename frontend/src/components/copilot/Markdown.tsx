@@ -1,5 +1,5 @@
 // ABOUTME: Shared lightweight markdown renderer for AI-generated text across copilot sections.
-// ABOUTME: Handles headings, bold, italic, code, lists, horizontal rules, and block quotes.
+// ABOUTME: Handles headings, bold, italic, code, lists, tables, horizontal rules, and block quotes.
 
 function renderInline(text: string): React.ReactNode {
   const parts = text.split(/(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
@@ -48,13 +48,98 @@ function renderInline(text: string): React.ReactNode {
   });
 }
 
+function isTableSeparator(line: string): boolean {
+  return /^\|[\s:_-|]+\|$/.test(line.trim()) || /^[\s:_-|]+$/.test(line.trim()) && line.includes("|") && line.includes("-");
+}
+
+function parseTableRow(line: string): string[] {
+  return line
+    .split("|")
+    .map((cell) => cell.trim())
+    .filter((_, i, arr) => i > 0 && i < arr.length - (line.endsWith("|") ? 1 : 0));
+}
+
+function renderTable(headerLine: string, bodyLines: string[], startKey: number): React.ReactNode {
+  const headers = parseTableRow(headerLine);
+  const rows = bodyLines.map((l) => parseTableRow(l));
+
+  return (
+    <div
+      key={`table-${startKey}`}
+      style={{
+        margin: "8px 0",
+        borderRadius: 8,
+        overflow: "hidden",
+        border: "1px solid var(--border-default)",
+      }}
+    >
+      <table
+        style={{
+          width: "100%",
+          borderCollapse: "collapse",
+          fontSize: 12,
+          fontFamily: "'JetBrains Mono', monospace",
+        }}
+      >
+        <thead>
+          <tr>
+            {headers.map((h, j) => (
+              <th
+                key={j}
+                style={{
+                  padding: "8px 10px",
+                  textAlign: "left",
+                  fontWeight: 600,
+                  fontSize: 11,
+                  color: "var(--text-muted)",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.04em",
+                  background: "var(--bg-overlay)",
+                  borderBottom: "1px solid var(--border-default)",
+                }}
+              >
+                {renderInline(h)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, ri) => (
+            <tr key={ri}>
+              {row.map((cell, ci) => (
+                <td
+                  key={ci}
+                  style={{
+                    padding: "7px 10px",
+                    color: "var(--text-secondary)",
+                    borderBottom: ri < rows.length - 1 ? "1px solid rgba(255,255,255,0.03)" : "none",
+                    background: ri % 2 === 0 ? "transparent" : "rgba(255,255,255,0.01)",
+                  }}
+                >
+                  {renderInline(cell)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function stripJsonBlocks(text: string): string {
+  return text.replace(/```json\s*\n[\s\S]*?\n```/g, "").replace(/```\s*\n\{[\s\S]*?\}\n```/g, "");
+}
+
 export default function Markdown({ text }: { text: string }) {
-  const lines = text.split("\n");
+  const cleaned = stripJsonBlocks(text);
+  const lines = cleaned.split("\n");
   const elements: React.ReactNode[] = [];
   let inCodeBlock = false;
   let codeLines: string[] = [];
+  let i = 0;
 
-  for (let i = 0; i < lines.length; i++) {
+  while (i < lines.length) {
     const line = lines[i];
 
     if (line.startsWith("```")) {
@@ -84,38 +169,54 @@ export default function Markdown({ text }: { text: string }) {
       } else {
         inCodeBlock = true;
       }
+      i++;
       continue;
     }
 
     if (inCodeBlock) {
       codeLines.push(line);
+      i++;
+      continue;
+    }
+
+    // Table detection: current line has |, next line is a separator
+    if (
+      line.includes("|") &&
+      i + 1 < lines.length &&
+      isTableSeparator(lines[i + 1])
+    ) {
+      const headerLine = line;
+      i += 2; // skip header + separator
+      const bodyLines: string[] = [];
+      while (i < lines.length && lines[i].includes("|") && !isTableSeparator(lines[i])) {
+        bodyLines.push(lines[i]);
+        i++;
+      }
+      elements.push(renderTable(headerLine, bodyLines, i));
+      continue;
+    }
+
+    // Skip stray separator lines
+    if (isTableSeparator(line)) {
+      i++;
       continue;
     }
 
     if (line.startsWith("# ")) {
       elements.push(
-        <div
-          key={i}
-          style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginTop: i > 0 ? 12 : 0, marginBottom: 4 }}
-        >
+        <div key={i} style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginTop: i > 0 ? 12 : 0, marginBottom: 4 }}>
           {renderInline(line.slice(2))}
         </div>
       );
     } else if (line.startsWith("## ")) {
       elements.push(
-        <div
-          key={i}
-          style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)", marginTop: 10, marginBottom: 4 }}
-        >
+        <div key={i} style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)", marginTop: 10, marginBottom: 4 }}>
           {renderInline(line.slice(3))}
         </div>
       );
     } else if (line.startsWith("### ")) {
       elements.push(
-        <div
-          key={i}
-          style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", marginTop: 8, marginBottom: 2 }}
-        >
+        <div key={i} style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", marginTop: 8, marginBottom: 2 }}>
           {renderInline(line.slice(4))}
         </div>
       );
@@ -165,6 +266,7 @@ export default function Markdown({ text }: { text: string }) {
         </div>
       );
     }
+    i++;
   }
 
   return (
