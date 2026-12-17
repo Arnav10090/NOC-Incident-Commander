@@ -271,7 +271,9 @@ export default function ExplanationSection({
             </span>
           )}
           {!loading && explanation && (
-            <AiBadge>{(explanation.latency_ms / 1000).toFixed(1)}s</AiBadge>
+            <span style={{ fontSize: 10, color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace" }}>
+              {(explanation.latency_ms / 1000).toFixed(1)}s
+            </span>
           )}
         </div>
       </button>

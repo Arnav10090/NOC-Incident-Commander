@@ -42,6 +42,7 @@ export default function IncidentDetail() {
   const { incident, setIncident, timeline, subgraph, loading, error, refetchSubgraph, refetchTimeline } = useIncidentDetail(id);
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotMinimized, setCopilotMinimized] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
   const handleSelectCandidate = useCallback(
@@ -116,7 +117,14 @@ export default function IncidentDetail() {
           <Badge variant={st.variant} icon={st.icon}>{st.label}</Badge>
         </div>
         <button
-          onClick={() => setCopilotOpen(!copilotOpen)}
+          onClick={() => {
+            if (copilotMinimized) {
+              setCopilotMinimized(false);
+              setCopilotOpen(true);
+            } else {
+              setCopilotOpen(!copilotOpen);
+            }
+          }}
           style={{
             display: "flex",
             alignItems: "center",
@@ -247,21 +255,67 @@ export default function IncidentDetail() {
           inset: 0,
           zIndex: 40,
           pointerEvents: "none",
-          opacity: copilotOpen ? 1 : 0,
-          transform: copilotOpen ? "translateX(0)" : "translateX(40px)",
+          opacity: copilotOpen && !copilotMinimized ? 1 : 0,
+          transform: copilotOpen && !copilotMinimized ? "translateX(0)" : "translateX(40px)",
           transition: "opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
-          visibility: copilotOpen ? "visible" : "hidden",
+          visibility: copilotOpen && !copilotMinimized ? "visible" : "hidden",
         }}
       >
-        <div style={{ pointerEvents: copilotOpen ? "auto" : "none", height: "100%" }}>
+        <div style={{ pointerEvents: copilotOpen && !copilotMinimized ? "auto" : "none", height: "100%" }}>
           <CopilotPanel
             incident={incident}
-            onClose={() => setCopilotOpen(false)}
+            onClose={() => {
+              setCopilotOpen(false);
+              setCopilotMinimized(false);
+            }}
+            onMinimize={() => setCopilotMinimized(true)}
             chatMessages={chatMessages}
             onChatMessagesChange={setChatMessages}
           />
         </div>
       </div>
+
+      {/* Minimized pill */}
+      {copilotMinimized && (
+        <button
+          onClick={() => setCopilotMinimized(false)}
+          style={{
+            position: "fixed",
+            bottom: 20,
+            right: 20,
+            zIndex: 45,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "10px 18px",
+            borderRadius: 24,
+            border: "1px solid var(--ai)",
+            background: "rgba(17, 24, 39, 0.9)",
+            backdropFilter: "blur(16px)",
+            color: "var(--ai)",
+            cursor: "pointer",
+            fontSize: 13,
+            fontWeight: 600,
+            boxShadow: "0 4px 20px rgba(0,0,0,0.5), 0 0 0 1px rgba(167,139,250,0.15)",
+            animation: "slideInRight 0.2s ease-out",
+            transition: "transform 0.15s",
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.05)"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.transform = "scale(1)"; }}
+        >
+          <Sparkles size={15} />
+          AI Copilot
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              background: "var(--ai)",
+              animation: "pulse 2s ease-in-out infinite",
+            }}
+          />
+        </button>
+      )}
     </motion.div>
   );
 }
