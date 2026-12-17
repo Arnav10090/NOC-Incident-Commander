@@ -7,6 +7,7 @@ import type { Explanation } from "../../types/copilot";
 import type { Candidate } from "../../types/incident";
 import AiBadge from "./AiBadge";
 import ConfidenceBar from "./ConfidenceBar";
+import Markdown from "./Markdown";
 import SkeletonBlock from "./SkeletonBlock";
 
 interface ExplanationSectionProps {
@@ -281,7 +282,7 @@ export default function ExplanationSection({
             <SkeletonBlock lines={4} />
           ) : explanation && candidate ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div>{renderMarkdown(explanation.text)}</div>
+              <Markdown text={explanation.text} />
 
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {SIGNALS.map((sig) => {

@@ -12,6 +12,28 @@ interface TicketDraftSectionProps {
   loading: boolean;
 }
 
+function stripMarkdown(text: string): string {
+  let cleaned = text;
+  // Remove code block wrappers (```json ... ```)
+  cleaned = cleaned.replace(/```[\s\S]*?```/g, (match) => {
+    const inner = match.replace(/^```\w*\n?/, "").replace(/\n?```$/, "");
+    try {
+      const parsed = JSON.parse(inner);
+      if (typeof parsed === "object" && parsed.description) return parsed.description;
+      if (typeof parsed === "object" && parsed.title) return parsed.title;
+    } catch { /* not JSON, keep as-is */ }
+    return inner;
+  });
+  // Strip remaining markdown syntax
+  cleaned = cleaned.replace(/\*\*\*(.*?)\*\*\*/g, "$1");
+  cleaned = cleaned.replace(/\*\*(.*?)\*\*/g, "$1");
+  cleaned = cleaned.replace(/\*(.*?)\*/g, "$1");
+  cleaned = cleaned.replace(/^#{1,4}\s+/gm, "");
+  cleaned = cleaned.replace(/^[>\-*]\s+/gm, "");
+  cleaned = cleaned.replace(/`([^`]+)`/g, "$1");
+  return cleaned.trim();
+}
+
 const IMPACT_OPTIONS = ["1 - High", "2 - Medium", "3 - Low"];
 const URGENCY_OPTIONS = ["1 - High", "2 - Medium", "3 - Low"];
 
@@ -73,8 +95,8 @@ export default function TicketDraftSection({
   const [copied, setCopied] = useState(false);
 
   if (ticket && !initialized) {
-    setTitle(ticket.title);
-    setDescription(ticket.description);
+    setTitle(stripMarkdown(ticket.title));
+    setDescription(stripMarkdown(ticket.description));
     setImpact(ticket.impact);
     setUrgency(ticket.urgency);
     setAffectedCis([...ticket.affected_cis]);

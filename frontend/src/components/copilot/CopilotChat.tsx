@@ -6,6 +6,7 @@ import { ArrowUp, Bot, User } from "lucide-react";
 import type { ChatMessage } from "../../types/copilot";
 import { copilotApi } from "../../lib/api";
 import AiBadge from "./AiBadge";
+import Markdown from "./Markdown";
 
 interface CopilotChatProps {
   incidentId: string;
@@ -344,7 +345,7 @@ export default function CopilotChat({
                     borderLeft: "2px solid var(--ai)",
                   }}
                 >
-                  {renderMarkdownChat(msg.content)}
+                  <Markdown text={msg.content} />
                 </div>
                 {(msg.model || msg.latency_ms) && (
                   <div style={{ display: "flex", gap: 4, paddingLeft: 2 }}>
