@@ -6,6 +6,7 @@ import {
   Activity,
   Shield,
   FlaskConical,
+  BarChart3,
   Settings,
   Radio,
 } from "lucide-react";
@@ -14,6 +15,7 @@ const NAV_ITEMS = [
   { to: "/", icon: Activity, label: "War Room" },
   { to: "/incidents", icon: Shield, label: "Incidents" },
   { to: "/scenarios", icon: FlaskConical, label: "Scenarios" },
+  { to: "/evaluation", icon: BarChart3, label: "Evaluation" },
   { to: "/settings", icon: Settings, label: "Settings" },
 ];
 
