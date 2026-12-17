@@ -1,8 +1,8 @@
-// ABOUTME: AI Copilot slide-out panel that orchestrates all copilot sub-sections.
-// ABOUTME: Fetches explanation, severity, ticket, and runbooks on mount, hosts chat at bottom.
+// ABOUTME: Draggable floating AI Copilot overlay panel positioned on right 1/3 of screen.
+// ABOUTME: Fetches explanation, severity, ticket, and runbooks on mount, hosts chat overlay.
 
-import { useState, useEffect, useCallback } from "react";
-import { X, Sparkles } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { X, Sparkles, GripHorizontal } from "lucide-react";
 import type { Incident } from "../../types/incident";
 import type {
   Explanation,
@@ -21,19 +21,31 @@ import CopilotChat from "./CopilotChat";
 interface CopilotPanelProps {
   incident: Incident;
   onClose: () => void;
+  chatMessages: ChatMessage[];
+  onChatMessagesChange: (messages: ChatMessage[]) => void;
 }
 
-export default function CopilotPanel({ incident, onClose }: CopilotPanelProps) {
+export default function CopilotPanel({
+  incident,
+  onClose,
+  chatMessages,
+  onChatMessagesChange,
+}: CopilotPanelProps) {
   const [explanation, setExplanation] = useState<Explanation | null>(null);
   const [severity, setSeverity] = useState<SeverityAssessment | null>(null);
   const [ticket, setTicket] = useState<TicketDraft | null>(null);
   const [runbooks, setRunbooks] = useState<RunbookMatch[]>([]);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
   const [loadingExplanation, setLoadingExplanation] = useState(true);
   const [loadingSeverity, setLoadingSeverity] = useState(true);
   const [loadingTicket, setLoadingTicket] = useState(true);
   const [loadingRunbooks, setLoadingRunbooks] = useState(true);
+
+  const [activeTab, setActiveTab] = useState<"insights" | "chat">("insights");
+
+  const panelRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
 
   const topCandidate = incident.top_candidate ?? incident.candidates[0] ?? null;
   const deviceType = topCandidate?.device_type ?? "switch";
@@ -74,29 +86,81 @@ export default function CopilotPanel({ incident, onClose }: CopilotPanelProps) {
     fetchAll();
   }, [fetchAll]);
 
+  function handleDragStart(e: React.MouseEvent) {
+    if (!panelRef.current) return;
+    const rect = panelRef.current.getBoundingClientRect();
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: pos?.x ?? rect.left,
+      origY: pos?.y ?? rect.top,
+    };
+    document.addEventListener("mousemove", handleDragMove);
+    document.addEventListener("mouseup", handleDragEnd);
+  }
+
+  function handleDragMove(e: MouseEvent) {
+    if (!dragRef.current) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    setPos({
+      x: dragRef.current.origX + dx,
+      y: dragRef.current.origY + dy,
+    });
+  }
+
+  function handleDragEnd() {
+    dragRef.current = null;
+    document.removeEventListener("mousemove", handleDragMove);
+    document.removeEventListener("mouseup", handleDragEnd);
+  }
+
+  const posStyle: React.CSSProperties = pos
+    ? { position: "fixed", left: pos.x, top: pos.y, right: "auto", bottom: "auto" }
+    : { position: "fixed", right: 16, top: 16, bottom: 16 };
+
   return (
     <div
+      ref={panelRef}
       style={{
-        width: 440,
-        height: "100%",
+        width: "min(480px, 33vw)",
+        minWidth: 400,
         display: "flex",
         flexDirection: "column",
         background: "var(--bg-surface)",
-        borderLeft: "1px solid var(--ai)",
-        animation: "slideInRight 0.25s ease-out",
+        border: "1px solid var(--border-default)",
+        borderLeft: "2px solid var(--ai)",
+        borderRadius: 16,
+        boxShadow: "0 8px 32px rgba(0,0,0,0.5), 0 0 1px rgba(167,139,250,0.3)",
+        animation: "slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
         overflow: "hidden",
+        zIndex: 50,
+        maxHeight: pos ? "calc(100vh - 32px)" : undefined,
+        height: pos ? "auto" : undefined,
+        ...posStyle,
       }}
     >
+      {/* Drag handle + header */}
       <div
         style={{
-          padding: "14px 16px",
-          borderBottom: "1px solid var(--ai)",
-          display: "flex",
-          flexDirection: "column",
-          gap: 4,
+          padding: "12px 16px 10px",
+          borderBottom: "1px solid var(--border-default)",
+          background: "linear-gradient(to bottom, rgba(167,139,250,0.06), transparent)",
           flexShrink: 0,
         }}
       >
+        <div
+          onMouseDown={handleDragStart}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "grab",
+            padding: "2px 0 8px",
+          }}
+        >
+          <GripHorizontal size={16} style={{ color: "var(--text-muted)", opacity: 0.5 }} />
+        </div>
         <div
           style={{
             display: "flex",
@@ -104,61 +168,124 @@ export default function CopilotPanel({ incident, onClose }: CopilotPanelProps) {
             justifyContent: "space-between",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Sparkles size={18} style={{ color: "var(--ai)" }} />
-            <span style={{ fontSize: 16, fontWeight: 600 }}>AI Copilot</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                background: "var(--ai-muted)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Sparkles size={16} style={{ color: "var(--ai)" }} />
+            </div>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}>
+                AI Copilot
+              </div>
+              <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 1 }}>
+                AI-generated content — verify before acting
+              </div>
+            </div>
           </div>
           <button
             onClick={onClose}
             style={{
-              background: "none",
-              border: "none",
+              width: 28,
+              height: 28,
+              borderRadius: 8,
+              background: "var(--bg-overlay)",
+              border: "1px solid var(--border-default)",
               cursor: "pointer",
               color: "var(--text-muted)",
-              padding: 4,
               display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              transition: "all 0.15s",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "var(--critical-muted)";
+              e.currentTarget.style.color = "var(--critical)";
+              e.currentTarget.style.borderColor = "var(--critical)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "var(--bg-overlay)";
+              e.currentTarget.style.color = "var(--text-muted)";
+              e.currentTarget.style.borderColor = "var(--border-default)";
             }}
           >
-            <X size={18} />
+            <X size={14} />
           </button>
         </div>
-        <span
+
+        {/* Tab switcher */}
+        <div
           style={{
-            fontSize: 11,
-            color: "var(--text-muted)",
+            display: "flex",
+            gap: 2,
+            marginTop: 12,
+            padding: 3,
+            borderRadius: 10,
+            background: "var(--bg-base)",
           }}
         >
-          AI-generated content — verify before acting
-        </span>
+          {(["insights", "chat"] as const).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              style={{
+                flex: 1,
+                padding: "7px 0",
+                borderRadius: 8,
+                border: "none",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+                transition: "all 0.2s",
+                background: activeTab === tab ? "var(--bg-overlay)" : "transparent",
+                color: activeTab === tab ? "var(--text-primary)" : "var(--text-muted)",
+                boxShadow: activeTab === tab ? "0 1px 3px rgba(0,0,0,0.3)" : "none",
+              }}
+            >
+              {tab === "insights" ? "Insights" : `Chat${chatMessages.length > 0 ? ` (${chatMessages.length})` : ""}`}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div
-        style={{
-          flex: 1,
-          overflowY: "auto",
-          minHeight: 0,
-        }}
-      >
-        <ExplanationSection
-          explanation={explanation}
-          candidate={topCandidate}
-          loading={loadingExplanation}
+      {/* Content */}
+      {activeTab === "insights" ? (
+        <div
+          style={{
+            flex: 1,
+            overflowY: "auto",
+            minHeight: 0,
+          }}
+        >
+          <ExplanationSection
+            explanation={explanation}
+            candidate={topCandidate}
+            loading={loadingExplanation}
+          />
+          <SeveritySection severity={severity} loading={loadingSeverity} />
+          <TicketDraftSection ticket={ticket} loading={loadingTicket} />
+          <RunbookSection
+            runbooks={runbooks}
+            deviceType={deviceType}
+            faultType={faultType}
+            loading={loadingRunbooks}
+          />
+        </div>
+      ) : (
+        <CopilotChat
+          incidentId={incident.id}
+          messages={chatMessages}
+          onMessagesChange={onChatMessagesChange}
         />
-        <SeveritySection severity={severity} loading={loadingSeverity} />
-        <TicketDraftSection ticket={ticket} loading={loadingTicket} />
-        <RunbookSection
-          runbooks={runbooks}
-          deviceType={deviceType}
-          faultType={faultType}
-          loading={loadingRunbooks}
-        />
-      </div>
-
-      <CopilotChat
-        incidentId={incident.id}
-        messages={chatMessages}
-        onMessagesChange={setChatMessages}
-      />
+      )}
     </div>
   );
 }
