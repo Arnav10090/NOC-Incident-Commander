@@ -76,6 +76,113 @@ function DeviceChip({ name }: { name: string }) {
   );
 }
 
+function renderMarkdown(text: string) {
+  const lines = text.split("\n");
+  const elements: React.ReactNode[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if (line.startsWith("# ")) {
+      elements.push(
+        <h3
+          key={i}
+          style={{
+            fontSize: 15,
+            fontWeight: 600,
+            color: "var(--text-primary)",
+            marginTop: i > 0 ? 12 : 0,
+            marginBottom: 4,
+          }}
+        >
+          {renderInline(line.slice(2))}
+        </h3>
+      );
+    } else if (line.startsWith("## ")) {
+      elements.push(
+        <h4
+          key={i}
+          style={{
+            fontSize: 14,
+            fontWeight: 600,
+            color: "var(--text-primary)",
+            marginTop: 10,
+            marginBottom: 4,
+          }}
+        >
+          {renderInline(line.slice(3))}
+        </h4>
+      );
+    } else if (line.startsWith("### ")) {
+      elements.push(
+        <h5
+          key={i}
+          style={{
+            fontSize: 13,
+            fontWeight: 600,
+            color: "var(--text-primary)",
+            marginTop: 8,
+            marginBottom: 2,
+          }}
+        >
+          {renderInline(line.slice(4))}
+        </h5>
+      );
+    } else if (line.startsWith("- ") || line.startsWith("* ")) {
+      elements.push(
+        <div
+          key={i}
+          style={{
+            fontSize: 13,
+            color: "var(--text-secondary)",
+            lineHeight: 1.6,
+            paddingLeft: 14,
+            display: "flex",
+            gap: 6,
+          }}
+        >
+          <span style={{ color: "var(--text-muted)", flexShrink: 0 }}>&bull;</span>
+          <span>{renderInline(line.slice(2))}</span>
+        </div>
+      );
+    } else if (line.trim() === "") {
+      elements.push(<div key={i} style={{ height: 6 }} />);
+    } else {
+      elements.push(
+        <p
+          key={i}
+          style={{
+            fontSize: 13,
+            color: "var(--text-secondary)",
+            lineHeight: 1.6,
+          }}
+        >
+          {renderInline(line)}
+        </p>
+      );
+    }
+  }
+
+  return <>{elements}</>;
+}
+
+function renderInline(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={i} style={{ color: "var(--text-primary)", fontWeight: 600 }}>
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return <DeviceChip key={i} name={part.slice(1, -1)} />;
+    }
+    return <span key={i}>{part}</span>;
+  });
+}
+
 export default function ExplanationSection({
   explanation,
   candidate,
@@ -159,28 +266,7 @@ export default function ExplanationSection({
             <SkeletonBlock lines={4} />
           ) : explanation && candidate ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div>
-                <h4
-                  style={{
-                    fontSize: 15,
-                    fontWeight: 600,
-                    color: "var(--text-primary)",
-                    marginBottom: 8,
-                  }}
-                >
-                  Root Cause Analysis — <DeviceChip name={deviceName} /> ({typeLabel})
-                </h4>
-                <p
-                  style={{
-                    fontSize: 13,
-                    color: "var(--text-secondary)",
-                    lineHeight: 1.6,
-                  }}
-                >
-                  The RCA engine identifies <DeviceChip name={deviceName} /> as the most likely root
-                  cause of this alarm storm based on {explanation.sources.length} strong signals.
-                </p>
-              </div>
+              <div>{renderMarkdown(explanation.text)}</div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {SIGNALS.map((sig) => {

@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Copy, Send, X } from "lucide-react";
 import type { TicketDraft } from "../../types/copilot";
+import AiBorder from "./AiBorder";
 import SkeletonBlock from "./SkeletonBlock";
 
 interface TicketDraftSectionProps {
@@ -157,7 +158,7 @@ export default function TicketDraftSection({
             <SkeletonBlock lines={6} />
           ) : ticket ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div>
+              <AiBorder edited={editedFields.has("title")}>
                 <div style={labelStyle}>
                   Title
                   {editedFields.has("title") && <EditedBadge />}
@@ -171,9 +172,9 @@ export default function TicketDraftSection({
                   }}
                   style={fieldStyle}
                 />
-              </div>
+              </AiBorder>
 
-              <div>
+              <AiBorder edited={editedFields.has("description")}>
                 <div style={labelStyle}>
                   Description
                   {editedFields.has("description") && <EditedBadge />}
@@ -187,9 +188,10 @@ export default function TicketDraftSection({
                   rows={4}
                   style={fieldStyle}
                 />
-              </div>
+              </AiBorder>
 
-              <div style={{ display: "flex", gap: 12 }}>
+              <AiBorder edited={editedFields.has("impact") || editedFields.has("urgency")}>
+                <div style={{ display: "flex", gap: 12 }}>
                 <div style={{ flex: 1 }}>
                   <div style={labelStyle}>
                     Impact
@@ -254,8 +256,9 @@ export default function TicketDraftSection({
                   </div>
                 </div>
               </div>
+              </AiBorder>
 
-              <div>
+              <AiBorder edited={editedFields.has("affected_cis")}>
                 <div style={labelStyle}>
                   Affected CIs
                   {editedFields.has("affected_cis") && <EditedBadge />}
@@ -301,9 +304,9 @@ export default function TicketDraftSection({
                     </span>
                   ))}
                 </div>
-              </div>
+              </AiBorder>
 
-              <div>
+              <AiBorder>
                 <div style={labelStyle}>Recommended Actions</div>
                 <div
                   style={{
@@ -336,7 +339,7 @@ export default function TicketDraftSection({
                     ))}
                   </ul>
                 </div>
-              </div>
+              </AiBorder>
 
               <div style={{ display: "flex", gap: 8 }}>
                 <button
