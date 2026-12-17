@@ -62,7 +62,7 @@ export default function TicketDraftSection({
   ticket,
   loading,
 }: TicketDraftSectionProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [impact, setImpact] = useState("");

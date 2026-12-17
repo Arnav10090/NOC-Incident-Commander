@@ -145,6 +145,10 @@ function renderMarkdown(text: string) {
           <span>{renderInline(line.slice(2))}</span>
         </div>
       );
+    } else if (line.trim() === "---" || line.trim() === "***") {
+      elements.push(
+        <hr key={i} style={{ border: "none", borderTop: "1px solid var(--border-default)", margin: "8px 0" }} />
+      );
     } else if (line.trim() === "") {
       elements.push(<div key={i} style={{ height: 6 }} />);
     } else {
@@ -167,13 +171,27 @@ function renderMarkdown(text: string) {
 }
 
 function renderInline(text: string): React.ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
   return parts.map((part, i) => {
+    if (part.startsWith("***") && part.endsWith("***")) {
+      return (
+        <strong key={i} style={{ color: "var(--text-primary)", fontWeight: 700, fontStyle: "italic" }}>
+          {part.slice(3, -3)}
+        </strong>
+      );
+    }
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
         <strong key={i} style={{ color: "var(--text-primary)", fontWeight: 600 }}>
           {part.slice(2, -2)}
         </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={i} style={{ fontStyle: "italic" }}>
+          {part.slice(1, -1)}
+        </em>
       );
     }
     if (part.startsWith("`") && part.endsWith("`")) {
@@ -188,7 +206,7 @@ export default function ExplanationSection({
   candidate,
   loading,
 }: ExplanationSectionProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [sourcesExpanded, setSourcesExpanded] = useState(false);
 
   const deviceName = candidate?.device_name ?? "Unknown";
@@ -252,10 +270,7 @@ export default function ExplanationSection({
             </span>
           )}
           {!loading && explanation && (
-            <>
-              <AiBadge>{explanation.model}</AiBadge>
-              <AiBadge>{explanation.latency_ms}ms</AiBadge>
-            </>
+            <AiBadge>{(explanation.latency_ms / 1000).toFixed(1)}s</AiBadge>
           )}
         </div>
       </button>

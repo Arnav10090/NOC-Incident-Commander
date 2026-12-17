@@ -36,10 +36,11 @@ export default function CopilotPanel({
   const [ticket, setTicket] = useState<TicketDraft | null>(null);
   const [runbooks, setRunbooks] = useState<RunbookMatch[]>([]);
 
-  const [loadingExplanation, setLoadingExplanation] = useState(true);
-  const [loadingSeverity, setLoadingSeverity] = useState(true);
-  const [loadingTicket, setLoadingTicket] = useState(true);
-  const [loadingRunbooks, setLoadingRunbooks] = useState(true);
+  const [loadingExplanation, setLoadingExplanation] = useState(false);
+  const [loadingSeverity, setLoadingSeverity] = useState(false);
+  const [loadingTicket, setLoadingTicket] = useState(false);
+  const [loadingRunbooks, setLoadingRunbooks] = useState(false);
+  const [hasFetched, setHasFetched] = useState(false);
 
   const [activeTab, setActiveTab] = useState<"insights" | "chat">("insights");
 
@@ -52,6 +53,8 @@ export default function CopilotPanel({
   const faultType = "link_down";
 
   const fetchAll = useCallback(async () => {
+    if (hasFetched) return;
+    setHasFetched(true);
     setLoadingExplanation(true);
     setLoadingSeverity(true);
     setLoadingTicket(true);
@@ -80,7 +83,7 @@ export default function CopilotPanel({
       .then((data) => setRunbooks(data))
       .catch(() => setRunbooks([]))
       .finally(() => setLoadingRunbooks(false));
-  }, [incident.id, deviceType, faultType]);
+  }, [incident.id, deviceType, faultType, hasFetched]);
 
   useEffect(() => {
     fetchAll();
@@ -127,11 +130,13 @@ export default function CopilotPanel({
         minWidth: 400,
         display: "flex",
         flexDirection: "column",
-        background: "var(--bg-surface)",
-        border: "1px solid var(--border-default)",
+        background: "rgba(17, 24, 39, 0.82)",
+        backdropFilter: "blur(20px) saturate(1.4)",
+        WebkitBackdropFilter: "blur(20px) saturate(1.4)",
+        border: "1px solid rgba(167, 139, 250, 0.15)",
         borderLeft: "2px solid var(--ai)",
         borderRadius: 16,
-        boxShadow: "0 8px 32px rgba(0,0,0,0.5), 0 0 1px rgba(167,139,250,0.3)",
+        boxShadow: "0 8px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(167,139,250,0.08), inset 0 1px 0 rgba(255,255,255,0.03)",
         animation: "slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
         overflow: "hidden",
         zIndex: 50,
@@ -144,8 +149,8 @@ export default function CopilotPanel({
       <div
         style={{
           padding: "12px 16px 10px",
-          borderBottom: "1px solid var(--border-default)",
-          background: "linear-gradient(to bottom, rgba(167,139,250,0.06), transparent)",
+          borderBottom: "1px solid rgba(255,255,255,0.05)",
+          background: "linear-gradient(to bottom, rgba(167,139,250,0.08), transparent)",
           flexShrink: 0,
         }}
       >
