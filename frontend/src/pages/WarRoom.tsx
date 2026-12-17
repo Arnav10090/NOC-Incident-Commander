@@ -52,7 +52,7 @@ export default function WarRoom() {
           topologyApi.getTopology(),
           alarmsApi.getAlarms(),
           metricsApi.getDashboard(),
-          incidentsApi.list("investigating"),
+          incidentsApi.list(),
         ]);
 
       if (topoRes.status === "fulfilled") setTopology(topoRes.value);
@@ -76,7 +76,7 @@ export default function WarRoom() {
         }
         prevStormCountRef.current = newStormCount;
       }
-      if (incRes.status === "fulfilled") setIncidents(incRes.value);
+      if (incRes.status === "fulfilled") setIncidents(incRes.value.filter(i => i.status !== "approved" && i.status !== "rejected"));
 
       const allFailed = [topoRes, alarmsRes, metricsRes, incRes].every(
         (r) => r.status === "rejected"

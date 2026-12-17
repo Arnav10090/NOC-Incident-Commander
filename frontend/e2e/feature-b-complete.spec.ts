@@ -63,7 +63,7 @@ test.describe("Feature B — Complete E2E Verification", () => {
 
     // All filter
     await page.getByTestId("filter-all").click();
-    await page.waitForTimeout(500);
+    await page.locator("tr[data-testid^='incident-row-']").first().waitFor({ timeout: 10_000 });
     const allRows = await page.locator("tr[data-testid^='incident-row-']").count();
     expect(allRows).toBeGreaterThanOrEqual(3);
 
@@ -200,12 +200,14 @@ test.describe("Feature B — Complete E2E Verification", () => {
     await expect(panel.getByText(/Score = 0\.30/)).toBeVisible({ timeout: 10_000 });
   });
 
-  test("SIGNAL-05: Non-zero signals show explanation hints", async ({ page }) => {
+  test("SIGNAL-05: Non-zero signals have info tooltips", async ({ page }) => {
     await page.goto(`/incidents/${incidentId}`);
     const panel = page.getByTestId("signal-breakdown");
     await expect(panel).toBeVisible({ timeout: 10_000 });
-    // Direct Evidence is 1.0 for AGG-01, so hint should show
-    await expect(panel.getByText(/direct fault alarm/)).toBeVisible();
+    // Info icons should be present for each signal
+    const infoButtons = panel.locator("button:has(svg)");
+    await expect(infoButtons.first()).toBeVisible();
+    expect(await infoButtons.count()).toBe(6);
   });
 
   // ==================== TOPOLOGY SUBGRAPH ====================

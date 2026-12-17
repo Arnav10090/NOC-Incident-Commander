@@ -1,18 +1,17 @@
-// ABOUTME: Left panel showing ranked root-cause candidates with scores and confidence.
-// ABOUTME: Top candidate is visually elevated. Uses lighter typography for scores.
+// ABOUTME: Ranked list of root-cause candidates with rank badges, filter, sort.
+// ABOUTME: Selected candidate visually distinct. Scroll indicator at bottom.
 
-import { AlertTriangle } from "lucide-react";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { ChevronDown } from "lucide-react";
 import { motion } from "framer-motion";
 import type { Candidate } from "../../types/incident";
-import { Card, CardHeader, CardTitle } from "../ui/card";
-import { Badge } from "../ui/badge";
-import { ProgressBar } from "../ui/progress-bar";
 import { cn } from "../../lib/utils";
 
 interface Props {
   candidates: Candidate[];
   selectedId: string | null;
   onSelect: (deviceId: string) => void;
+  className?: string;
 }
 
 function scoreColor(score: number): string {
@@ -21,103 +20,175 @@ function scoreColor(score: number): string {
   return "var(--text-muted)";
 }
 
-export default function CandidatePanel({ candidates, selectedId, onSelect }: Props) {
-  const topCandidate = candidates[0];
-  const lowConfidence = topCandidate && topCandidate.confidence < 0.7;
+const DEVICE_TYPE_LABELS: Record<string, string> = {
+  all: "All device types",
+  router: "Router",
+  switch: "Switch",
+  olt: "OLT",
+  server: "Server",
+  power_feed: "Power feed",
+  duct: "Duct",
+};
+
+type SortKey = "score" | "name" | "type";
+
+export default function CandidatePanel({ candidates, selectedId, onSelect, className }: Props) {
+  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<SortKey>("score");
+  const listRef = useRef<HTMLDivElement>(null);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [visibleRange, setVisibleRange] = useState({ first: 1, last: 5 });
+
+  const filtered = useMemo(() => {
+    let list = candidates;
+    if (typeFilter !== "all") {
+      list = list.filter((c) => c.device_type === typeFilter);
+    }
+    if (sortBy === "name") {
+      list = [...list].sort((a, b) => a.device_name.localeCompare(b.device_name));
+    } else if (sortBy === "type") {
+      list = [...list].sort((a, b) => a.device_type.localeCompare(b.device_type));
+    }
+    return list;
+  }, [candidates, typeFilter, sortBy]);
+
+  const deviceTypes = useMemo(() => {
+    const types = new Set(candidates.map((c) => c.device_type));
+    return ["all", ...Array.from(types)] as string[];
+  }, [candidates]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    function onScroll() {
+      if (!el) return;
+      const { scrollTop, scrollHeight, clientHeight } = el;
+      const maxScroll = scrollHeight - clientHeight;
+      setScrollProgress(maxScroll > 0 ? scrollTop / maxScroll : 0);
+      const rowHeight = 72;
+      const first = Math.floor(scrollTop / rowHeight) + 1;
+      const visible = Math.floor(clientHeight / rowHeight);
+      setVisibleRange({ first, last: Math.min(first + visible - 1, filtered.length) });
+    }
+    onScroll();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [filtered.length]);
 
   return (
-    <Card data-testid="candidate-panel" className="w-[320px] min-w-[320px] flex flex-col overflow-hidden rounded-lg">
-      <CardHeader>
-        <CardTitle>Root Cause Candidates</CardTitle>
-        <Badge>{candidates.length}</Badge>
-      </CardHeader>
-
-      {lowConfidence && (
-        <div className="mx-3 mt-2 flex items-center gap-1.5 rounded-lg bg-[var(--warning-muted)] px-3 py-2.5 text-[12px] text-[var(--warning)]">
-          <AlertTriangle size={14} />
-          Low confidence — escalation recommended
-        </div>
+    <div
+      data-testid="candidate-panel"
+      className={cn(
+        "flex flex-col rounded-lg bg-[var(--bg-surface)] border border-[var(--border-default)]/25 overflow-hidden px-8 pt-8 pb-6",
+        className,
       )}
+    >
+      {/* ── Header ── */}
+      <div className="shrink-0 pb-6">
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="text-[15px] font-bold text-[var(--text-primary)]">RCA candidates</h2>
+          <span className="font-mono text-[13px] text-[var(--text-secondary)] tabular-nums border border-[var(--border-hover)] rounded-md w-[40px] h-[32px] inline-flex items-center justify-center">
+            {candidates.length}
+          </span>
+        </div>
+        <p className="text-[11px] text-[var(--text-muted)]">Ranked by evidence · composite score</p>
+      </div>
 
-      <div className="flex-1 overflow-auto py-2">
-        {candidates.map((c, i) => {
+      {/* ── Filter / Sort ── */}
+      <div className="flex items-center justify-between gap-3 border-t border-b border-[var(--border-hover)]" style={{ minHeight: '58px' }}>
+        <div className="relative">
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="appearance-none bg-transparent text-[var(--text-secondary)] text-[13px] rounded-md border border-[var(--border-hover)] cursor-pointer focus:outline-none focus:border-[var(--info)]/50"
+            style={{ padding: '12px 48px 12px 20px' }}
+          >
+            {deviceTypes.map((t) => (
+              <option key={t} value={t} className="bg-[#0f1729] text-[#c9d1d9]">{DEVICE_TYPE_LABELS[t] || t}</option>
+            ))}
+          </select>
+          <ChevronDown size={14} style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)' }} className="text-[var(--text-muted)] pointer-events-none" />
+        </div>
+        <span className="text-[12px] text-[var(--text-muted)] font-medium">Score ↓</span>
+      </div>
+
+      {/* ── Candidate list ── */}
+      <div ref={listRef} className="flex-1 overflow-auto pt-6 pb-3 -mx-1">
+        {filtered.map((c, i) => {
           const isSelected = c.device_id === selectedId;
-          const isTop = c.rank === 1;
           return (
             <motion.div
               key={c.device_id}
-              initial={{ opacity: 0, x: -8 }}
+              initial={{ opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.2, delay: i * 0.03 }}
+              transition={{ duration: 0.15, delay: i * 0.02 }}
               data-testid={`candidate-${c.device_id}`}
               onClick={() => onSelect(c.device_id)}
               className={cn(
-                "mx-2 rounded-lg cursor-pointer transition-all duration-150",
-                isTop ? "mb-2 p-4" : "mb-0.5 px-3 py-2.5",
-                "border-l-[3px]",
+                "cursor-pointer transition-all duration-150 mx-1 rounded-lg mb-3",
                 isSelected
-                  ? "bg-[var(--info-muted)] border border-[var(--info)]/40 border-l-[var(--info)]"
-                  : isTop
-                    ? "bg-[var(--bg-surface)] border border-[var(--border-hover)] border-l-[var(--info)] shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
-                    : "border border-transparent border-l-transparent hover:bg-[var(--bg-surface)] hover:border-[var(--border-default)]",
+                  ? "bg-[var(--info-muted)] border border-[var(--info)]/30 px-7 py-6"
+                  : "bg-[var(--bg-overlay)]/60 border border-[var(--border-default)]/30 hover:bg-[var(--bg-overlay)] hover:border-[var(--border-hover)]/40 px-7 py-6",
               )}
             >
-              {isTop && (
-                <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--info)] mb-2">
-                  TOP CANDIDATE
+              <div className="flex items-center gap-4">
+                {/* Rank badge */}
+                <div className={cn(
+                  "w-[34px] h-[34px] rounded-lg flex items-center justify-center shrink-0 font-mono text-[12px] font-bold tabular-nums",
+                  isSelected
+                    ? "bg-[var(--info)] text-white"
+                    : "bg-[var(--bg-overlay)] text-[var(--text-secondary)] border border-[var(--border-default)]/40",
+                )}>
+                  {String(c.rank).padStart(2, "0")}
                 </div>
-              )}
 
-              <div className="flex items-baseline justify-between">
-                <div className="flex items-baseline gap-2.5">
-                  <span
-                    className={cn("font-mono min-w-[24px]", isTop ? "text-xl font-light" : "text-base font-light")}
-                    style={{ color: isTop ? "var(--info)" : "var(--text-muted)" }}
-                  >
-                    {c.rank}
-                  </span>
-                  <div>
-                    <div className={cn("font-semibold text-[var(--text-primary)]", isTop ? "text-[16px]" : "text-[14px]")}>
+                {/* Device info */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <div className="w-[7px] h-[7px] rounded-full bg-[var(--critical)] shrink-0" />
+                    <span className={cn(
+                      "text-[14px] font-bold truncate",
+                      isSelected ? "text-[var(--text-primary)]" : "text-[var(--text-primary)]",
+                    )}>
                       {c.device_name}
-                    </div>
-                    <div className="text-[10px] uppercase tracking-[0.04em] text-[var(--text-muted)] mt-0.5">
-                      {c.device_type}
-                    </div>
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-1 ml-[15px] capitalize">
+                    {c.device_type.replace(/_/g, " ")}
+                    {isSelected && " · selected candidate"}
                   </div>
                 </div>
-                <div className="text-right">
-                  <div
-                    className={cn("font-mono font-light tabular-nums", isTop ? "text-[20px]" : "text-[15px]")}
-                    style={{ color: scoreColor(c.score) }}
-                  >
+
+                {/* Score */}
+                <div className="text-right shrink-0">
+                  <div className="font-mono text-[15px] font-bold tabular-nums" style={{ color: scoreColor(c.score) }}>
                     {c.score.toFixed(4)}
                   </div>
-                  {isTop && c.confidence > 0 && (
-                    <div className="flex items-center gap-1 justify-end mt-1">
-                      {c.confidence < 0.7 && <AlertTriangle size={10} className="text-[var(--warning)]" />}
-                      <span
-                        className="font-mono text-[12px] font-medium"
-                        style={{ color: c.confidence >= 0.7 ? "var(--success)" : "var(--warning)" }}
-                      >
-                        {(c.confidence * 100).toFixed(1)}%
-                      </span>
-                    </div>
-                  )}
+                  <div className="text-[9px] text-[var(--text-muted)] mt-0.5 font-medium">score</div>
                 </div>
               </div>
-
-              {isTop && c.confidence > 0 && (
-                <ProgressBar
-                  value={c.confidence}
-                  color={c.confidence >= 0.7 ? "var(--success)" : "var(--warning)"}
-                  height={3}
-                  className="mt-2.5"
-                />
-              )}
             </motion.div>
           );
         })}
+        {filtered.length === 0 && (
+          <div className="px-6 py-10 text-center text-[12px] text-[var(--text-muted)]">
+            No candidates match the filter.
+          </div>
+        )}
       </div>
-    </Card>
+
+      {/* ── Scroll indicator ── */}
+      <div className="pt-3 border-t border-[var(--border-hover)]">
+        <div className="w-full h-[3px] rounded-full bg-[var(--bg-overlay)] mb-2.5">
+          <div
+            className="h-full rounded-full bg-[var(--info)] transition-all duration-150"
+            style={{ width: `${Math.max(scrollProgress * 100, 5)}%` }}
+          />
+        </div>
+        <div className="text-[10px] text-[var(--text-muted)] text-center">
+          Showing {visibleRange.first}–{visibleRange.last} of {filtered.length} candidates · scroll to explore
+        </div>
+      </div>
+    </div>
   );
 }

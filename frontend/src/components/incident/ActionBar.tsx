@@ -14,9 +14,10 @@ interface Props {
   incident: Incident;
   onUpdate: (updated: Incident) => void;
   onTimelineRefresh: () => void;
+  topCandidateName?: string;
 }
 
-export default function ActionBar({ incident, onUpdate, onTimelineRefresh }: Props) {
+export default function ActionBar({ incident, onUpdate, onTimelineRefresh, topCandidateName }: Props) {
   const [acting, setActing] = useState(false);
   const [openPopover, setOpenPopover] = useState<string | null>(null);
   const disabled = TERMINAL.has(incident.status) || acting;
@@ -45,7 +46,7 @@ export default function ActionBar({ incident, onUpdate, onTimelineRefresh }: Pro
     {
       key: "approve",
       icon: <Check size={16} strokeWidth={2.5} />,
-      label: "Approve",
+      label: topCandidateName ? `Approve ${topCandidateName}` : "Approve",
       variant: "ghost-success" as const,
       isDisabled: disabled,
       title: "Approve Root Cause",
@@ -105,7 +106,7 @@ export default function ActionBar({ incident, onUpdate, onTimelineRefresh }: Pro
   return (
     <div
       data-testid="action-bar"
-      className="flex items-center justify-end gap-3 bg-[var(--bg-base)] border border-[var(--border-default)] rounded-lg px-5 py-4 min-w-[420px]"
+      className="flex flex-col justify-center gap-2.5 bg-[var(--bg-surface)] rounded px-4 py-4 w-[220px] shrink-0"
     >
       {actions.map((a) => (
         <Popover key={a.key} open={openPopover === a.key} onOpenChange={(o) => setOpenPopover(o ? a.key : null)}>
@@ -114,7 +115,7 @@ export default function ActionBar({ incident, onUpdate, onTimelineRefresh }: Pro
               data-testid={`btn-${a.key}`}
               variant={a.variant}
               disabled={a.isDisabled}
-              className="w-[130px] h-10 text-[13px] gap-2 rounded-lg justify-center"
+              className="w-full h-12 text-[15px] gap-2.5 rounded-lg justify-center font-semibold"
             >
               {a.icon} {a.label}
             </Button>
