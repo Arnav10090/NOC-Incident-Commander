@@ -1,9 +1,9 @@
-// ABOUTME: Incident investigation screen — 3-panel layout with AI Copilot side panel.
+// ABOUTME: Incident investigation screen — 3-panel layout with floating AI Copilot overlay.
 // ABOUTME: Composes CandidatePanel, TopologySubgraph, SignalBreakdown, Timeline, ActionBar, and CopilotPanel.
 
 import { useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, CheckCircle, AlertTriangle, XCircle, Clock, Sparkles } from "lucide-react";
 import { useIncidentDetail } from "../hooks/useIncident";
 import { relativeTime } from "../lib/utils";
@@ -17,6 +17,7 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { KpiCard, ConfidenceGaugeKpi } from "../components/ui/kpi-card";
 import type { IncidentStatus } from "../types/incident";
+import type { ChatMessage } from "../types/copilot";
 
 function statusConfig(status: IncidentStatus) {
   const map: Record<string, { variant: "info" | "warning" | "success" | "critical"; icon: React.ReactNode; label: string }> = {
@@ -41,6 +42,7 @@ export default function IncidentDetail() {
   const { incident, setIncident, timeline, subgraph, loading, error, refetchSubgraph, refetchTimeline } = useIncidentDetail(id);
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
   const handleSelectCandidate = useCallback(
     (deviceId: string) => {
@@ -79,7 +81,7 @@ export default function IncidentDetail() {
       <div className="h-screen flex items-center justify-center flex-col gap-5 text-[var(--text-muted)]">
         <div className="text-base">{error || "Incident not found"}</div>
         <Button variant="ghost" onClick={() => navigate("/incidents")}>
-          ← Back to Incidents
+          Back to Incidents
         </Button>
       </div>
     );
@@ -113,13 +115,64 @@ export default function IncidentDetail() {
           </span>
           <Badge variant={st.variant} icon={st.icon}>{st.label}</Badge>
         </div>
-        <Button
-          variant={copilotOpen ? "ai" : "ghost-ai"}
-          size="sm"
+        <button
           onClick={() => setCopilotOpen(!copilotOpen)}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "10px 20px",
+            margin: "0 4px",
+            borderRadius: 12,
+            border: copilotOpen
+              ? "1px solid var(--ai)"
+              : "1px solid var(--border-default)",
+            background: copilotOpen
+              ? "var(--ai-muted)"
+              : "var(--bg-surface)",
+            color: copilotOpen ? "var(--ai)" : "var(--text-secondary)",
+            cursor: "pointer",
+            fontSize: 14,
+            fontWeight: 600,
+            transition: "all 0.2s",
+            letterSpacing: "0.01em",
+          }}
+          onMouseEnter={(e) => {
+            if (!copilotOpen) {
+              e.currentTarget.style.borderColor = "var(--ai)";
+              e.currentTarget.style.color = "var(--ai)";
+              e.currentTarget.style.background = "var(--ai-muted)";
+            }
+          }}
+          onMouseLeave={(e) => {
+            if (!copilotOpen) {
+              e.currentTarget.style.borderColor = "var(--border-default)";
+              e.currentTarget.style.color = "var(--text-secondary)";
+              e.currentTarget.style.background = "var(--bg-surface)";
+            }
+          }}
         >
-          <Sparkles size={14} /> AI Copilot
-        </Button>
+          <Sparkles size={16} />
+          AI Copilot
+          {chatMessages.length > 0 && (
+            <span
+              style={{
+                width: 18,
+                height: 18,
+                borderRadius: "50%",
+                background: "var(--ai)",
+                color: "#fff",
+                fontSize: 10,
+                fontWeight: 700,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {chatMessages.length}
+            </span>
+          )}
+        </button>
       </div>
 
       {/* KPI strip */}
@@ -162,7 +215,7 @@ export default function IncidentDetail() {
         </motion.div>
       )}
 
-      {/* Three-column layout + optional Copilot panel */}
+      {/* Three-column layout — copilot is now a floating overlay, not inline */}
       <div className="flex-1 flex gap-3 min-h-0">
         <CandidatePanel
           candidates={incident.candidates}
@@ -175,12 +228,6 @@ export default function IncidentDetail() {
           alarmingDeviceIds={new Set(incident.candidates.filter(c => c.signals.direct_evidence > 0).map(c => c.device_id))}
         />
         <SignalBreakdown candidate={selectedCandidate} />
-        {copilotOpen && (
-          <CopilotPanel
-            incident={incident}
-            onClose={() => setCopilotOpen(false)}
-          />
-        )}
       </div>
 
       {/* Bottom: Timeline + Action Bar */}
@@ -192,6 +239,28 @@ export default function IncidentDetail() {
           onTimelineRefresh={refetchTimeline}
         />
       </div>
+
+      {/* Floating copilot overlay */}
+      <AnimatePresence>
+        {copilotOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: 40, scale: 0.97 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 40, scale: 0.97 }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            style={{ position: "fixed", inset: 0, zIndex: 40, pointerEvents: "none" }}
+          >
+            <div style={{ pointerEvents: "auto", height: "100%" }}>
+              <CopilotPanel
+                incident={incident}
+                onClose={() => setCopilotOpen(false)}
+                chatMessages={chatMessages}
+                onChatMessagesChange={setChatMessages}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
