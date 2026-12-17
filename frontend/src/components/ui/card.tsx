@@ -4,7 +4,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        "rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-base)] transition-colors",
+        "rounded-[4px] bg-[var(--bg-surface)] transition-colors border border-[var(--border-default)]/30",
         className,
       )}
       {...props}
@@ -16,7 +16,7 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
   return (
     <div
       className={cn(
-        "flex items-center justify-between px-4 py-3 border-b border-[var(--border-default)]",
+        "flex items-center justify-between px-4 py-3 border-b border-[var(--border-default)]/30",
         className,
       )}
       {...props}

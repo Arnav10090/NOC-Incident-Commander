@@ -53,30 +53,32 @@
   color-scheme: dark;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-body {
-  font-family: "Inter", system-ui, -apple-system, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--text-primary);
-  background: var(--bg-deepest);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+  body {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--text-primary);
+    background: var(--bg-deepest);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-#root {
-  min-height: 100vh;
-  display: flex;
-}
+  #root {
+    min-height: 100vh;
+    display: flex;
+  }
 
-code,
-.font-mono {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  code,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -105,6 +107,11 @@ code,
   50% {
     opacity: 0.4;
   }
+}
+
+@keyframes pulse-border {
+  0%, 100% { border-color: #64748b; }
+  50% { border-color: #334155; }
 }
 
 @keyframes sonar {

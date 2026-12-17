@@ -46,6 +46,11 @@ const STATUS_STYLES: Record<
     bg: "rgba(245, 158, 11, 0.12)",
     label: "Investigating",
   },
+  awaiting_approval: {
+    color: "#F59E0B",
+    bg: "rgba(245, 158, 11, 0.12)",
+    label: "Awaiting Approval",
+  },
   identified: {
     color: "#3B82F6",
     bg: "rgba(59, 130, 246, 0.12)",
@@ -55,6 +60,16 @@ const STATUS_STYLES: Record<
     color: "#10B981",
     bg: "rgba(16, 185, 129, 0.12)",
     label: "Resolved",
+  },
+  approved: {
+    color: "#10B981",
+    bg: "rgba(16, 185, 129, 0.12)",
+    label: "Approved",
+  },
+  rejected: {
+    color: "#EF4444",
+    bg: "rgba(239, 68, 68, 0.12)",
+    label: "Rejected",
   },
   escalated: {
     color: "#EF4444",
@@ -148,11 +163,13 @@ export default function ActiveIncidents({ incidents, loading }: Props) {
           <AnimatePresence initial={false}>
             {incidents.map((inc, i) => {
               const severityKey =
-                inc.alarm_count >= 20
+                inc.status === "escalated"
                   ? "critical"
-                  : inc.alarm_count >= 10
+                  : inc.top_candidate && inc.top_candidate.confidence < 0.5
                     ? "major"
-                    : "minor";
+                    : inc.top_candidate && inc.top_candidate.confidence >= 0.7
+                      ? "minor"
+                      : "major";
               const severity = SEVERITY_STYLES[severityKey];
               const status =
                 STATUS_STYLES[inc.status] ?? STATUS_STYLES.investigating;

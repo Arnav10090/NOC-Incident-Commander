@@ -10,18 +10,18 @@ interface KpiCardProps {
 
 export function KpiCard({ label, value, sub, color, className }: KpiCardProps) {
   return (
-    <div className={cn("flex-1 px-5 py-3.5 bg-[var(--bg-base)]", className)}>
-      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] mb-1.5">
+    <div className={cn("flex-1 px-6 py-4 flex flex-col items-center justify-center text-center", className)}>
+      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] mb-2">
         {label}
       </div>
       <div
-        className="font-mono text-[26px] font-light leading-none tracking-[-0.02em]"
+        className="font-mono text-[24px] font-light leading-none tracking-[-0.02em]"
         style={{ color: color || "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}
       >
         {value}
       </div>
       {sub && (
-        <div className="text-[11px] text-[var(--text-muted)] mt-1.5">{sub}</div>
+        <div className="text-[11px] text-[var(--text-muted)] mt-2">{sub}</div>
       )}
     </div>
   );
@@ -40,25 +40,28 @@ function gaugeColor(v: number): string {
 }
 
 export function ConfidenceGaugeKpi({ label, value, className }: ConfidenceGaugeKpiProps) {
+  if (value <= 0) {
+    return <KpiCard label={label} value="—" className={className} />;
+  }
   const pct = value * 100;
   const color = gaugeColor(value);
-  const r = 22;
+  const r = 20;
   const circumference = 2 * Math.PI * r;
   const dashOffset = circumference - (circumference * Math.min(pct, 100)) / 100;
 
   return (
-    <div className={cn("flex-1 px-5 py-3.5 bg-[var(--bg-base)]", className)}>
-      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] mb-1.5">
+    <div className={cn("flex-1 px-6 py-4 flex flex-col items-center justify-center text-center", className)}>
+      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] mb-2">
         {label}
       </div>
       <div className="flex items-center gap-3">
-        <svg width={52} height={52} viewBox="0 0 52 52" className="shrink-0 -rotate-90">
-          <circle cx={26} cy={26} r={r} fill="none" stroke="var(--bg-overlay)" strokeWidth={4} />
+        <svg width={46} height={46} viewBox="0 0 46 46" className="shrink-0 -rotate-90">
+          <circle cx={23} cy={23} r={r} fill="none" stroke="var(--bg-overlay)" strokeWidth={3.5} />
           <circle
-            cx={26} cy={26} r={r}
+            cx={23} cy={23} r={r}
             fill="none"
             stroke={color}
-            strokeWidth={4}
+            strokeWidth={3.5}
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
@@ -67,7 +70,7 @@ export function ConfidenceGaugeKpi({ label, value, className }: ConfidenceGaugeK
         </svg>
         <div>
           <div
-            className="font-mono text-[22px] font-light leading-none tracking-[-0.02em]"
+            className="font-mono text-[20px] font-light leading-none tracking-[-0.02em]"
             style={{ color, fontVariantNumeric: "tabular-nums" }}
           >
             {pct.toFixed(1)}%
