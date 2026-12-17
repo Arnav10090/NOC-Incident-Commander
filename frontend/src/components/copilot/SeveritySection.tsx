@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { SeverityAssessment } from "../../types/copilot";
 import AiBadge from "./AiBadge";
+import Markdown from "./Markdown";
 import SkeletonBlock from "./SkeletonBlock";
 
 interface SeveritySectionProps {
@@ -172,15 +173,7 @@ export default function SeveritySection({
                 </div>
               </div>
 
-              <p
-                style={{
-                  fontSize: 13,
-                  color: "var(--text-secondary)",
-                  lineHeight: 1.6,
-                }}
-              >
-                {severity.reasoning}
-              </p>
+              <Markdown text={severity.reasoning} />
             </div>
           ) : (
             <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
