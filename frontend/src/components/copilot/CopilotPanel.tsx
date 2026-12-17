@@ -90,7 +90,7 @@ export default function CopilotPanel({ incident, onClose }: CopilotPanelProps) {
       <div
         style={{
           padding: "14px 16px",
-          borderBottom: "1px solid var(--border-default)",
+          borderBottom: "1px solid var(--ai)",
           display: "flex",
           flexDirection: "column",
           gap: 4,
