@@ -37,6 +37,12 @@ class ScenarioResult(BaseModel):
     candidates: list[Candidate]
 
 
+class CalibrationBucket(BaseModel):
+    predicted: float
+    actual: float
+    count: int
+
+
 class EvalSummary(BaseModel):
     top1_accuracy: float
     top3_accuracy: float
@@ -44,6 +50,8 @@ class EvalSummary(BaseModel):
     mean_mttr_ms: int
     calibration_error: float
     by_category: dict[str, dict]
+    baselines: dict[str, dict] = {}
+    calibration_buckets: list[CalibrationBucket] = []
 
 
 class AIControl(BaseModel):

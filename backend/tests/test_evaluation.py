@@ -9,6 +9,7 @@ from app.services.evaluation import (
     mean_reciprocal_rank,
     mean_time_to_root_cause,
     calibration_error,
+    calibration_buckets,
     accuracy_by_category,
     compute_summary,
 )
@@ -137,3 +138,67 @@ class TestEvalMetrics:
         assert top3_accuracy([]) == 0.0
         assert mean_reciprocal_rank([]) == 0.0
         assert mean_time_to_root_cause([]) == 0.0
+
+
+class TestCalibrationBuckets:
+    def test_returns_list_with_expected_fields(self):
+        """calibration_buckets returns CalibrationBucket objects."""
+        results = [_make_result("s-0", True, True, 1.0, confidence=0.85)]
+        buckets = calibration_buckets(results)
+        assert isinstance(buckets, list)
+        assert len(buckets) > 0
+        for b in buckets:
+            assert hasattr(b, "predicted")
+            assert hasattr(b, "actual")
+            assert hasattr(b, "count")
+
+    def test_bucket_values_range(self):
+        """Predicted and actual values are between 0 and 1."""
+        results = [
+            _make_result("s-0", True, True, 1.0, confidence=0.9),
+            _make_result("s-1", False, True, 0.5, confidence=0.4),
+        ]
+        for b in calibration_buckets(results):
+            assert 0.0 <= b.predicted <= 1.0
+            assert 0.0 <= b.actual <= 1.0
+            assert b.count >= 1
+
+    def test_empty_results(self):
+        """Empty results return empty list."""
+        assert calibration_buckets([]) == []
+
+
+class TestSummaryWithBaselines:
+    def test_summary_includes_baselines(self):
+        """compute_summary with topology includes baselines dict."""
+        import networkx as nx
+
+        topo = nx.Graph()
+        topo.add_node("CR-01", type="router")
+        topo.add_node("CR-02", type="router")
+        topo.add_edge("CR-01", "CR-02")
+
+        results = [_make_result("sf-01", True, True, 1.0)]
+        scenarios = [_make_scenario("sf-01", "single_fault")]
+
+        summary = compute_summary(results, scenarios, topology=topo)
+        assert "baselines" in summary.model_dump()
+        assert "random_guess" in summary.baselines
+        assert "most_connected" in summary.baselines
+
+    def test_summary_includes_calibration_buckets(self):
+        """compute_summary includes calibration_buckets list."""
+        results = [_make_result("sf-01", True, True, 1.0, confidence=0.85)]
+        scenarios = [_make_scenario("sf-01", "single_fault")]
+
+        summary = compute_summary(results, scenarios)
+        assert "calibration_buckets" in summary.model_dump()
+        assert isinstance(summary.calibration_buckets, list)
+
+    def test_summary_without_topology_has_empty_baselines(self):
+        """Without topology, baselines is empty dict."""
+        results = [_make_result("sf-01", True, True, 1.0)]
+        scenarios = [_make_scenario("sf-01", "single_fault")]
+
+        summary = compute_summary(results, scenarios)
+        assert summary.baselines == {}
