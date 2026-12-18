@@ -1,5 +1,5 @@
-// ABOUTME: Horizontal incident timeline with colored track, event dots, and labels.
-// ABOUTME: Matches mockup — red start, blue middle, green/grey end, "Now" indicator.
+// ABOUTME: Compact horizontal incident timeline strip with event dots and labels.
+// ABOUTME: Single row header with disclaimer, dots below. Max ~60px height.
 
 import type { TimelineEvent } from "../../types/incident";
 
@@ -41,54 +41,57 @@ export default function IncidentTimeline({ events }: Props) {
   return (
     <div
       data-testid="incident-timeline"
-      className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-default)]/25 px-6 py-5 flex-1"
+      className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-default)]/25"
+      style={{ padding: "6px 16px 8px" }}
     >
-      <div className="flex items-center justify-between mb-5">
-        <h3 className="text-[14px] font-bold text-[var(--text-primary)]">Incident timeline</h3>
-        <span className="text-[11px] text-[var(--text-muted)]">All times UTC</span>
+      {/* Header line: title left, disclaimer right */}
+      <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
+        <div className="flex items-center gap-3">
+          <span className="text-[12px] font-semibold text-[var(--text-primary)]">Incident timeline</span>
+          <span className="text-[9px] text-[var(--text-muted)]">All times UTC</span>
+        </div>
+        <span className="text-[9px] text-[var(--text-muted)]">
+          AI recommendations are decision support; final approval rests with the incident commander
+        </span>
       </div>
 
       {events.length === 0 ? (
-        <div className="text-[var(--text-muted)] text-[12px]">No events yet</div>
+        <div className="text-[var(--text-muted)] text-[11px]">No events yet</div>
       ) : (
         <div className="flex items-start relative">
           {/* Track line */}
           <div
-            className="absolute h-[3px] rounded-full"
+            className="absolute h-[2px] rounded-full"
             style={{
-              top: 6,
+              top: 5,
               left: 8,
-              right: 40,
+              right: 32,
               background: "linear-gradient(to right, #ef4444 0%, #3b82f6 35%, #10b981 70%, #64748b 100%)",
             }}
           />
 
           {events.map((evt) => (
-            <div key={evt.id} className="flex-1 flex flex-col items-center relative min-w-[100px]">
-              {/* Dot */}
+            <div key={evt.id} className="flex-1 flex flex-col items-center relative" style={{ minWidth: 70 }}>
               <div
-                className="w-3.5 h-3.5 rounded-full z-[1] relative ring-[3px] ring-[var(--bg-surface)]"
+                className="w-3 h-3 rounded-full z-[1] relative ring-2 ring-[var(--bg-surface)]"
                 style={{ background: eventColor(evt.event_type) }}
               />
-              {/* Label */}
-              <div className="text-[12px] text-[var(--text-secondary)] mt-3 text-center leading-tight font-semibold">
+              <div className="text-[11px] text-[var(--text-secondary)] mt-1 text-center leading-tight font-medium">
                 {formatLabel(evt.event_type)}
               </div>
-              {/* Time */}
-              <div className="font-mono text-[11px] text-[var(--text-muted)] mt-1 tabular-nums">
+              <div className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
                 {formatTime(evt.timestamp)}
               </div>
             </div>
           ))}
 
           {/* Now dot */}
-          <div className="flex flex-col items-center min-w-[80px]">
+          <div className="flex flex-col items-center" style={{ minWidth: 60 }}>
             <div
-              className="w-3.5 h-3.5 rounded-full border-2 border-[var(--text-muted)] bg-[var(--bg-surface)] z-[1] ring-[3px] ring-[var(--bg-surface)]"
-              style={{ animation: "pulse-border 2s infinite" }}
+              className="w-3 h-3 rounded-full border-[1.5px] border-[var(--text-muted)] bg-[var(--bg-surface)] z-[1] ring-2 ring-[var(--bg-surface)]"
             />
-            <div className="text-[12px] text-[var(--text-secondary)] mt-3 font-semibold">Now · awaiting review</div>
-            <div className="font-mono text-[11px] text-[var(--text-muted)] mt-1 italic">
+            <div className="text-[11px] text-[var(--text-secondary)] mt-1 font-medium">Now</div>
+            <div className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
               {events.length > 0 ? elapsedSince(events[0].timestamp) : ""}
             </div>
           </div>

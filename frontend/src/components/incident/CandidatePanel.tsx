@@ -1,5 +1,5 @@
-// ABOUTME: Ranked list of root-cause candidates with rank badges, filter, sort.
-// ABOUTME: Selected candidate visually distinct. Scroll indicator at bottom.
+// ABOUTME: Ranked list of root-cause candidates with compact rows, filter, sort.
+// ABOUTME: Flex-column layout with internal scroll; auto-scrolls selected row into view.
 
 import { useState, useMemo, useRef, useEffect } from "react";
 import { ChevronDown } from "lucide-react";
@@ -12,6 +12,17 @@ interface Props {
   selectedId: string | null;
   onSelect: (deviceId: string) => void;
   className?: string;
+  incidentStatus?: string;
+}
+
+function statusDotColor(status?: string): string {
+  switch (status) {
+    case "approved": return "var(--success)";
+    case "awaiting_approval": return "var(--warning)";
+    case "escalated": return "var(--warning)";
+    case "rejected": return "var(--critical)";
+    default: return "var(--critical)";
+  }
 }
 
 function scoreColor(score: number): string {
@@ -32,10 +43,11 @@ const DEVICE_TYPE_LABELS: Record<string, string> = {
 
 type SortKey = "score" | "name" | "type";
 
-export default function CandidatePanel({ candidates, selectedId, onSelect, className }: Props) {
+export default function CandidatePanel({ candidates, selectedId, onSelect, className, incidentStatus }: Props) {
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortKey>("score");
   const listRef = useRef<HTMLDivElement>(null);
+  const selectedRowRef = useRef<HTMLDivElement>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [visibleRange, setVisibleRange] = useState({ first: 1, last: 5 });
 
@@ -65,7 +77,7 @@ export default function CandidatePanel({ candidates, selectedId, onSelect, class
       const { scrollTop, scrollHeight, clientHeight } = el;
       const maxScroll = scrollHeight - clientHeight;
       setScrollProgress(maxScroll > 0 ? scrollTop / maxScroll : 0);
-      const rowHeight = 72;
+      const rowHeight = 52;
       const first = Math.floor(scrollTop / rowHeight) + 1;
       const visible = Math.floor(clientHeight / rowHeight);
       setVisibleRange({ first, last: Math.min(first + visible - 1, filtered.length) });
@@ -75,66 +87,77 @@ export default function CandidatePanel({ candidates, selectedId, onSelect, class
     return () => el.removeEventListener("scroll", onScroll);
   }, [filtered.length]);
 
+  useEffect(() => {
+    if (selectedRowRef.current) {
+      selectedRowRef.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [selectedId]);
+
   return (
     <div
       data-testid="candidate-panel"
       className={cn(
-        "flex flex-col rounded-lg bg-[var(--bg-surface)] border border-[var(--border-default)]/25 overflow-hidden px-8 pt-8 pb-6",
+        "flex flex-col rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]/25 overflow-hidden",
         className,
       )}
+      style={{ minHeight: 0, height: "100%" }}
     >
-      {/* ── Header ── */}
-      <div className="shrink-0 pb-6">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-[15px] font-bold text-[var(--text-primary)]">RCA candidates</h2>
-          <span className="font-mono text-[13px] text-[var(--text-secondary)] tabular-nums border border-[var(--border-hover)] rounded-md w-[40px] h-[32px] inline-flex items-center justify-center">
+      {/* Header */}
+      <div className="shrink-0 px-4 pt-4 pb-2">
+        <div className="flex items-center justify-between mb-1">
+          <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">RCA candidates</h2>
+          <span className="font-mono text-[12px] text-[var(--text-secondary)] tabular-nums border border-[var(--border-hover)] rounded-md w-[32px] h-[24px] inline-flex items-center justify-center">
             {candidates.length}
           </span>
         </div>
-        <p className="text-[11px] text-[var(--text-muted)]">Ranked by evidence · composite score</p>
+        <p className="text-[10px] text-[var(--text-muted)]">Ranked by evidence · composite score</p>
       </div>
 
-      {/* ── Filter / Sort ── */}
-      <div className="flex items-center justify-between gap-3 border-t border-b border-[var(--border-hover)]" style={{ minHeight: '58px' }}>
+      {/* Filter / Sort */}
+      <div
+        className="shrink-0 flex items-center justify-between gap-2 px-4 border-t border-b border-[var(--border-hover)]"
+        style={{ minHeight: 40 }}
+      >
         <div className="relative">
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="appearance-none bg-transparent text-[var(--text-secondary)] text-[13px] rounded-md border border-[var(--border-hover)] cursor-pointer focus:outline-none focus:border-[var(--info)]/50"
-            style={{ padding: '12px 48px 12px 20px' }}
+            className="appearance-none bg-transparent text-[var(--text-secondary)] text-[12px] rounded-md border border-[var(--border-hover)] cursor-pointer focus:outline-none focus:border-[var(--info)]/50"
+            style={{ padding: "6px 32px 6px 10px" }}
           >
             {deviceTypes.map((t) => (
               <option key={t} value={t} className="bg-[#0f1729] text-[#c9d1d9]">{DEVICE_TYPE_LABELS[t] || t}</option>
             ))}
           </select>
-          <ChevronDown size={14} style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)' }} className="text-[var(--text-muted)] pointer-events-none" />
+          <ChevronDown size={12} style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)" }} className="text-[var(--text-muted)] pointer-events-none" />
         </div>
-        <span className="text-[12px] text-[var(--text-muted)] font-medium">Score ↓</span>
+        <span className="text-[11px] text-[var(--text-muted)] font-medium">Score ↓</span>
       </div>
 
-      {/* ── Candidate list ── */}
-      <div ref={listRef} className="flex-1 overflow-auto pt-6 pb-3 -mx-1">
+      {/* Candidate list — sole scroll region */}
+      <div ref={listRef} className="flex-1 overflow-y-auto px-3 py-2" style={{ minHeight: 0 }}>
         {filtered.map((c, i) => {
           const isSelected = c.device_id === selectedId;
           return (
             <motion.div
               key={c.device_id}
-              initial={{ opacity: 0, x: -6 }}
+              ref={isSelected ? selectedRowRef : undefined}
+              initial={{ opacity: 0, x: -4 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.15, delay: i * 0.02 }}
+              transition={{ duration: 0.12, delay: i * 0.01 }}
               data-testid={`candidate-${c.device_id}`}
               onClick={() => onSelect(c.device_id)}
               className={cn(
-                "cursor-pointer transition-all duration-150 mx-1 rounded-lg mb-3",
+                "cursor-pointer transition-all duration-150 rounded-lg mb-1.5",
                 isSelected
-                  ? "bg-[var(--info-muted)] border border-[var(--info)]/30 px-7 py-6"
-                  : "bg-[var(--bg-overlay)]/60 border border-[var(--border-default)]/30 hover:bg-[var(--bg-overlay)] hover:border-[var(--border-hover)]/40 px-7 py-6",
+                  ? "bg-[var(--info-muted)] border border-[var(--info)]/30 px-3 py-2.5"
+                  : "bg-[var(--bg-overlay)]/60 border border-[var(--border-default)]/30 hover:bg-[var(--bg-overlay)] hover:border-[var(--border-hover)]/40 px-3 py-2.5",
               )}
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
                 {/* Rank badge */}
                 <div className={cn(
-                  "w-[34px] h-[34px] rounded-lg flex items-center justify-center shrink-0 font-mono text-[12px] font-bold tabular-nums",
+                  "w-[28px] h-[28px] rounded-md flex items-center justify-center shrink-0 font-mono text-[11px] font-bold tabular-nums",
                   isSelected
                     ? "bg-[var(--info)] text-white"
                     : "bg-[var(--bg-overlay)] text-[var(--text-secondary)] border border-[var(--border-default)]/40",
@@ -144,49 +167,50 @@ export default function CandidatePanel({ candidates, selectedId, onSelect, class
 
                 {/* Device info */}
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <div className="w-[7px] h-[7px] rounded-full bg-[var(--critical)] shrink-0" />
-                    <span className={cn(
-                      "text-[14px] font-bold truncate",
-                      isSelected ? "text-[var(--text-primary)]" : "text-[var(--text-primary)]",
-                    )}>
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-[6px] h-[6px] rounded-full shrink-0" style={{ background: statusDotColor(incidentStatus) }} />
+                    <span className="text-[13px] font-bold text-[var(--text-primary)] truncate">
                       {c.device_name}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[var(--text-muted)] mt-1 ml-[15px] capitalize">
+                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5 ml-[13px] capitalize">
                     {c.device_type.replace(/_/g, " ")}
-                    {isSelected && " · selected candidate"}
                   </div>
                 </div>
 
-                {/* Score */}
-                <div className="text-right shrink-0">
-                  <div className="font-mono text-[15px] font-bold tabular-nums" style={{ color: scoreColor(c.score) }}>
+                {/* Score + bar */}
+                <div className="text-right shrink-0 w-[60px]">
+                  <div className="font-mono text-[13px] font-bold tabular-nums" style={{ color: scoreColor(c.score) }}>
                     {c.score.toFixed(4)}
                   </div>
-                  <div className="text-[9px] text-[var(--text-muted)] mt-0.5 font-medium">score</div>
+                  <div className="w-full h-[3px] rounded-full bg-[var(--bg-overlay)] mt-1">
+                    <div
+                      className="h-full rounded-full bg-[var(--info)] transition-all duration-300"
+                      style={{ width: `${Math.min(c.score * 100, 100)}%` }}
+                    />
+                  </div>
                 </div>
               </div>
             </motion.div>
           );
         })}
         {filtered.length === 0 && (
-          <div className="px-6 py-10 text-center text-[12px] text-[var(--text-muted)]">
+          <div className="px-4 py-8 text-center text-[11px] text-[var(--text-muted)]">
             No candidates match the filter.
           </div>
         )}
       </div>
 
-      {/* ── Scroll indicator ── */}
-      <div className="pt-3 border-t border-[var(--border-hover)]">
-        <div className="w-full h-[3px] rounded-full bg-[var(--bg-overlay)] mb-2.5">
+      {/* Scroll indicator */}
+      <div className="shrink-0 pt-2 pb-3 px-4 border-t border-[var(--border-hover)]">
+        <div className="w-full h-[2px] rounded-full bg-[var(--bg-overlay)] mb-1.5">
           <div
             className="h-full rounded-full bg-[var(--info)] transition-all duration-150"
             style={{ width: `${Math.max(scrollProgress * 100, 5)}%` }}
           />
         </div>
-        <div className="text-[10px] text-[var(--text-muted)] text-center">
-          Showing {visibleRange.first}–{visibleRange.last} of {filtered.length} candidates · scroll to explore
+        <div className="text-[9px] text-[var(--text-muted)] text-center">
+          {filtered.length} candidates · scroll for more
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 // ABOUTME: Comparison table showing engine performance versus baseline methods.
-// ABOUTME: Highlights our engine row and marks values that beat baselines in green.
+// ABOUTME: Highlights our engine row, shows "Not run / Run baseline" for missing baselines.
 
 import type { EvalSummary } from "../../types/scenario";
 
