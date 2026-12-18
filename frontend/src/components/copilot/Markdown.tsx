@@ -49,7 +49,8 @@ function renderInline(text: string): React.ReactNode {
 }
 
 function isTableSeparator(line: string): boolean {
-  return /^\|[\s:_-|]+\|$/.test(line.trim()) || /^[\s:_-|]+$/.test(line.trim()) && line.includes("|") && line.includes("-");
+  const t = line.trim();
+  return /^\|[\s:|_\-]+\|$/.test(t) || (/^[\s:|_\-]+$/.test(t) && t.includes("|") && t.includes("-"));
 }
 
 function parseTableRow(line: string): string[] {

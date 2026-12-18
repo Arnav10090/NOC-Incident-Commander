@@ -1,9 +1,8 @@
-// ABOUTME: Left panel listing 30 scenarios grouped by category with status indicators.
-// ABOUTME: Supports filtering by category and run status (passed/failed/not-run).
+// ABOUTME: Left panel listing 30 scenarios with search, category dropdown, status filter tabs.
+// ABOUTME: Expandable accordion groups by category with status dots and scenario IDs.
 
 import { useState, useMemo } from "react";
-import { motion } from "framer-motion";
-import { Check, X, Minus, Circle } from "lucide-react";
+import { Check, X, Minus, Circle, ChevronDown, ChevronRight, Search } from "lucide-react";
 import type { Scenario, ScenarioResult } from "../../types/scenario";
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -17,15 +16,15 @@ const CATEGORY_LABELS: Record<string, string> = {
   ambiguous: "Ambiguous",
 };
 
-const CATEGORY_COLORS: Record<string, string> = {
-  single_fault: "var(--chart-1)",
-  multi_fault: "var(--chart-2)",
-  silent_failure: "var(--chart-5)",
-  maintenance_decoy: "var(--chart-3)",
-  backup_path: "var(--chart-6)",
-  shared_risk: "var(--chart-4)",
-  cascading: "var(--warning)",
-  ambiguous: "var(--text-muted)",
+const CATEGORY_ABBREV: Record<string, string> = {
+  single_fault: "SF",
+  multi_fault: "MF",
+  silent_failure: "SiF",
+  maintenance_decoy: "MD",
+  backup_path: "BP",
+  shared_risk: "SR",
+  cascading: "CS",
+  ambiguous: "AM",
 };
 
 type StatusFilter = "all" | "passed" | "partial" | "failed" | "not_run";
@@ -42,66 +41,29 @@ function getScenarioStatus(
 }
 
 function StatusIcon({ status }: { status: ReturnType<typeof getScenarioStatus> }) {
+  const size = 16;
+  const iconSize = 10;
   switch (status) {
     case "passed":
       return (
-        <div
-          style={{
-            width: 18,
-            height: 18,
-            borderRadius: "50%",
-            background: "var(--success)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <Check size={11} style={{ color: "var(--text-inverse)" }} strokeWidth={3} />
+        <div style={{ width: size, height: size, borderRadius: "50%", background: "var(--success)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <Check size={iconSize} style={{ color: "#fff" }} strokeWidth={3} />
         </div>
       );
     case "partial":
       return (
-        <div
-          style={{
-            width: 18,
-            height: 18,
-            borderRadius: "50%",
-            background: "var(--warning)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <Minus size={11} style={{ color: "var(--text-inverse)" }} strokeWidth={3} />
+        <div style={{ width: size, height: size, borderRadius: "50%", background: "var(--warning)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <Minus size={iconSize} style={{ color: "#fff" }} strokeWidth={3} />
         </div>
       );
     case "failed":
       return (
-        <div
-          style={{
-            width: 18,
-            height: 18,
-            borderRadius: "50%",
-            background: "var(--critical)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <X size={11} style={{ color: "var(--text-inverse)" }} strokeWidth={3} />
+        <div style={{ width: size, height: size, borderRadius: "50%", background: "var(--critical)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <X size={iconSize} style={{ color: "#fff" }} strokeWidth={3} />
         </div>
       );
     default:
-      return (
-        <Circle
-          size={18}
-          style={{ color: "var(--text-muted)", flexShrink: 0 }}
-          strokeWidth={1.5}
-        />
-      );
+      return <Circle size={size} style={{ color: "var(--text-muted)", flexShrink: 0 }} strokeWidth={1.5} />;
   }
 }
 
@@ -113,291 +75,233 @@ interface Props {
   loading: boolean;
 }
 
-export default function ScenarioList({
-  scenarios,
-  results,
-  selectedId,
-  onSelect,
-  loading,
-}: Props) {
+export default function ScenarioList({ scenarios, results, selectedId, onSelect, loading }: Props) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  const categories = useMemo(() => [...new Set(scenarios.map((s) => s.category))].sort(), [scenarios]);
+
+  const filtered = useMemo(() => {
+    return scenarios.filter((s) => {
+      if (categoryFilter !== "all" && s.category !== categoryFilter) return false;
+      const status = getScenarioStatus(s.id, results);
+      if (statusFilter !== "all" && status !== statusFilter) return false;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        if (!s.name.toLowerCase().includes(q) && !s.id.toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+  }, [scenarios, results, categoryFilter, statusFilter, searchQuery]);
 
   const grouped = useMemo(() => {
     const groups: Record<string, Scenario[]> = {};
-    for (const s of scenarios) {
-      const status = getScenarioStatus(s.id, results);
-      if (statusFilter !== "all" && status !== statusFilter) continue;
-      if (categoryFilter && s.category !== categoryFilter) continue;
+    for (const s of filtered) {
       if (!groups[s.category]) groups[s.category] = [];
       groups[s.category].push(s);
     }
     return groups;
-  }, [scenarios, results, statusFilter, categoryFilter]);
+  }, [filtered]);
 
-  const categories = useMemo(
-    () => [...new Set(scenarios.map((s) => s.category))],
-    [scenarios]
-  );
+  function toggleCategory(cat: string) {
+    setCollapsed((prev) => ({ ...prev, [cat]: !prev[cat] }));
+  }
 
-  const FILTER_PILLS: { label: string; value: StatusFilter }[] = [
+  function categoryCount(cat: string): { passed: number; total: number } {
+    const items = scenarios.filter((s) => s.category === cat);
+    const passed = items.filter((s) => {
+      const st = getScenarioStatus(s.id, results);
+      return st === "passed";
+    }).length;
+    return { passed, total: items.length };
+  }
+
+  const FILTER_TABS: { label: string; value: StatusFilter }[] = [
     { label: "All", value: "all" },
     { label: "Passed", value: "passed" },
     { label: "Partial", value: "partial" },
     { label: "Failed", value: "failed" },
-    { label: "Not Run", value: "not_run" },
+    { label: "Not run", value: "not_run" },
   ];
 
   if (loading) {
     return (
-      <div
-        style={{
-          width: 340,
-          minWidth: 340,
-          background: "var(--bg-surface)",
-          borderRight: "1px solid var(--border-default)",
-          borderRadius: 4,
-          padding: 16,
-        }}
-      >
+      <div style={{ width: 360, minWidth: 360, background: "var(--bg-surface)", borderRight: "1px solid var(--border-default)", padding: 16 }}>
         {Array.from({ length: 8 }).map((_, i) => (
-          <div
-            key={i}
-            style={{
-              height: 44,
-              background: "var(--bg-overlay)",
-              borderRadius: 4,
-              marginBottom: 8,
-              animation: "pulse 1.5s ease-in-out infinite",
-              animationDelay: `${i * 0.1}s`,
-            }}
-          />
+          <div key={i} style={{ height: 40, background: "var(--bg-overlay)", borderRadius: 6, marginBottom: 6, animation: "pulse 1.5s ease-in-out infinite", animationDelay: `${i * 0.1}s` }} />
         ))}
       </div>
     );
   }
 
   return (
-    <div
-      style={{
-        width: 340,
-        minWidth: 340,
-        background: "var(--bg-surface)",
-        borderRight: "1px solid var(--border-default)",
-        borderRadius: 4,
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-      }}
-    >
-      {/* Filter bar */}
-      <div
-        style={{
-          padding: "12px 12px 8px",
-          borderBottom: "1px solid var(--border-default)",
-          display: "flex",
-          flexDirection: "column",
-          gap: 8,
-        }}
-      >
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {FILTER_PILLS.map(({ label, value }) => (
-            <button
-              key={value}
-              onClick={() => setStatusFilter(value)}
-              style={{
-                padding: "2px 10px",
-                borderRadius: 999,
-                fontSize: 11,
-                fontWeight: 500,
-                border: "1px solid",
-                borderColor:
-                  statusFilter === value
-                    ? "var(--info)"
-                    : "var(--border-default)",
-                background:
-                  statusFilter === value
-                    ? "var(--info-muted)"
-                    : "transparent",
-                color:
-                  statusFilter === value
-                    ? "var(--info)"
-                    : "var(--text-secondary)",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          <button
-            onClick={() => setCategoryFilter(null)}
+    <div style={{ width: 360, minWidth: 360, background: "var(--bg-surface)", borderRight: "1px solid var(--border-default)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      {/* Search + category dropdown */}
+      <div style={{ padding: "10px 12px 6px", display: "flex", gap: 8, flexShrink: 0 }}>
+        <div style={{ flex: 1, position: "relative" }}>
+          <Search size={13} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+          <input
+            type="text"
+            placeholder="Search scenarios"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
             style={{
-              padding: "2px 8px",
-              borderRadius: 999,
-              fontSize: 10,
-              border: "1px solid",
-              borderColor:
-                categoryFilter === null
-                  ? "var(--info)"
-                  : "var(--border-default)",
-              background:
-                categoryFilter === null ? "var(--info-muted)" : "transparent",
-              color:
-                categoryFilter === null
-                  ? "var(--info)"
-                  : "var(--text-muted)",
+              width: "100%",
+              padding: "7px 10px 7px 30px",
+              borderRadius: 8,
+              border: "1px solid var(--border-default)",
+              background: "var(--bg-overlay)",
+              color: "var(--text-primary)",
+              fontSize: 12,
+              outline: "none",
+            }}
+          />
+        </div>
+        <div style={{ position: "relative" }}>
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            style={{
+              appearance: "none",
+              padding: "7px 28px 7px 10px",
+              borderRadius: 8,
+              border: "1px solid var(--border-default)",
+              background: "var(--bg-overlay)",
+              color: "var(--text-secondary)",
+              fontSize: 12,
               cursor: "pointer",
-              transition: "all 0.15s ease",
+              outline: "none",
             }}
           >
-            All
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() =>
-                setCategoryFilter(categoryFilter === cat ? null : cat)
-              }
-              style={{
-                padding: "2px 8px",
-                borderRadius: 999,
-                fontSize: 10,
-                border: "1px solid",
-                borderColor:
-                  categoryFilter === cat
-                    ? CATEGORY_COLORS[cat] || "var(--info)"
-                    : "var(--border-default)",
-                background:
-                  categoryFilter === cat ? "var(--bg-overlay)" : "transparent",
-                color:
-                  categoryFilter === cat
-                    ? CATEGORY_COLORS[cat] || "var(--info)"
-                    : "var(--text-muted)",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-              }}
-            >
-              {CATEGORY_LABELS[cat] || cat}
-            </button>
-          ))}
+            <option value="all" style={{ background: "#0f1729", color: "#c9d1d9" }}>All categories</option>
+            {categories.map((cat) => (
+              <option key={cat} value={cat} style={{ background: "#0f1729", color: "#c9d1d9" }}>
+                {CATEGORY_LABELS[cat] || cat}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={12} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", pointerEvents: "none" }} />
         </div>
       </div>
 
-      {/* Scenario list */}
-      <div style={{ flex: 1, overflowY: "auto", padding: "4px 0" }}>
-        {Object.entries(grouped).map(([category, items]) => (
-          <div key={category}>
-            <div
-              style={{
-                position: "sticky",
-                top: 0,
-                padding: "8px 16px 4px",
-                fontSize: 11,
-                fontWeight: 500,
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-                color: "var(--text-muted)",
-                background: "var(--bg-surface)",
-                zIndex: 1,
-              }}
-            >
-              {CATEGORY_LABELS[category] || category}
-            </div>
-            {items.map((scenario, i) => {
-              const status = getScenarioStatus(scenario.id, results);
-              const result = results.get(scenario.id);
-              const isSelected = selectedId === scenario.id;
-              return (
-                <motion.button
-                  key={scenario.id}
-                  initial={{ opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.03, duration: 0.2 }}
-                  onClick={() => onSelect(scenario.id)}
-                  style={{
-                    width: "100%",
-                    padding: "8px 12px 8px 16px",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    cursor: "pointer",
-                    border: "none",
-                    borderLeft: isSelected
-                      ? "2px solid var(--info)"
-                      : "2px solid transparent",
-                    background: isSelected
-                      ? "var(--info-muted)"
-                      : "transparent",
-                    textAlign: "left",
-                    transition: "all 0.15s ease",
-                  }}
-                >
-                  <StatusIcon status={status} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        color: "var(--text-primary)",
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
-                    >
-                      {scenario.name}
-                    </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        marginTop: 2,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 10,
-                          color:
-                            CATEGORY_COLORS[scenario.category] ||
-                            "var(--text-muted)",
-                          padding: "0 6px",
-                          borderRadius: 999,
-                          border: `1px solid ${CATEGORY_COLORS[scenario.category] || "var(--border-default)"}`,
-                          lineHeight: "16px",
-                        }}
-                      >
-                        {CATEGORY_LABELS[scenario.category] ||
-                          scenario.category}
-                      </span>
-                      {result && (
-                        <span
-                          style={{
-                            fontSize: 11,
-                            color: "var(--text-muted)",
-                            fontFamily: "'JetBrains Mono', monospace",
-                          }}
-                        >
-                          {(result.time_ms / 1000).toFixed(1)}s
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </motion.button>
-              );
-            })}
-          </div>
-        ))}
-        {Object.keys(grouped).length === 0 && (
-          <div
+      {/* Filter tabs */}
+      <div style={{ padding: "4px 12px 8px", display: "flex", gap: 2, flexShrink: 0, borderBottom: "1px solid var(--border-default)" }}>
+        {FILTER_TABS.map(({ label, value }) => (
+          <button
+            key={value}
+            onClick={() => setStatusFilter(value)}
             style={{
-              padding: 24,
-              textAlign: "center",
-              color: "var(--text-muted)",
-              fontSize: 13,
+              padding: "4px 12px",
+              borderRadius: 6,
+              fontSize: 11,
+              fontWeight: statusFilter === value ? 600 : 400,
+              border: "none",
+              background: statusFilter === value ? "var(--info-muted)" : "transparent",
+              color: statusFilter === value ? "var(--info)" : "var(--text-muted)",
+              cursor: "pointer",
+              transition: "all 0.15s",
             }}
           >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Accordion list */}
+      <div style={{ flex: 1, overflowY: "auto", padding: "4px 0" }}>
+        {Object.entries(grouped).map(([category, items]) => {
+          const isCollapsed = collapsed[category] ?? false;
+          const { passed, total } = categoryCount(category);
+          const allPassed = passed === total && total > 0;
+          return (
+            <div key={category}>
+              {/* Category header */}
+              <button
+                onClick={() => toggleCategory(category)}
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "8px 12px",
+                  border: "none",
+                  background: "transparent",
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                {isCollapsed
+                  ? <ChevronRight size={14} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                  : <ChevronDown size={14} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                }
+                <span style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-secondary)", flex: 1 }}>
+                  {CATEGORY_LABELS[category] || category}
+                </span>
+                <span style={{
+                  fontSize: 11,
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontWeight: 600,
+                  color: allPassed ? "var(--success)" : "var(--text-muted)",
+                }}>
+                  {passed}/{total}
+                </span>
+              </button>
+
+              {/* Scenario rows */}
+              {!isCollapsed && items.map((scenario) => {
+                const status = getScenarioStatus(scenario.id, results);
+                const isSelected = selectedId === scenario.id;
+                const idParts = scenario.id.toUpperCase().split("-");
+                const displayId = `${CATEGORY_ABBREV[scenario.category] || idParts[0]}-${idParts[1] || ""}`;
+                return (
+                  <button
+                    key={scenario.id}
+                    onClick={() => onSelect(scenario.id)}
+                    style={{
+                      width: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "6px 12px 6px 32px",
+                      border: "none",
+                      background: isSelected ? "var(--info-muted)" : "transparent",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      transition: "background 0.1s",
+                      borderLeft: isSelected ? "2px solid var(--info)" : "2px solid transparent",
+                    }}
+                  >
+                    <StatusIcon status={status} />
+                    <span style={{
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: 11,
+                      color: "var(--text-muted)",
+                      flexShrink: 0,
+                      width: 42,
+                    }}>
+                      {displayId}
+                    </span>
+                    <span style={{
+                      fontSize: 12,
+                      color: "var(--text-primary)",
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      flex: 1,
+                      minWidth: 0,
+                    }}>
+                      {scenario.name.replace(/^[A-Z]+-\d+:\s*/, "")}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
+        {Object.keys(grouped).length === 0 && (
+          <div style={{ padding: 24, textAlign: "center", color: "var(--text-muted)", fontSize: 12 }}>
             No scenarios match filters
           </div>
         )}

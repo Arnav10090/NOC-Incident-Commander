@@ -33,16 +33,30 @@ export default function CopilotPanel({
   chatMessages,
   onChatMessagesChange,
 }: CopilotPanelProps) {
-  const [explanation, setExplanation] = useState<Explanation | null>(null);
-  const [severity, setSeverity] = useState<SeverityAssessment | null>(null);
-  const [ticket, setTicket] = useState<TicketDraft | null>(null);
-  const [runbooks, setRunbooks] = useState<RunbookMatch[]>([]);
+  const cacheKey = `copilot_${incident.id}`;
+
+  function loadCache(): { explanation: Explanation | null; severity: SeverityAssessment | null; ticket: TicketDraft | null; runbooks: RunbookMatch[] } | null {
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  }
+
+  function saveCache(data: { explanation: Explanation | null; severity: SeverityAssessment | null; ticket: TicketDraft | null; runbooks: RunbookMatch[] }) {
+    try { sessionStorage.setItem(cacheKey, JSON.stringify(data)); } catch { /* */ }
+  }
+
+  const cached = loadCache();
+  const [explanation, setExplanation] = useState<Explanation | null>(cached?.explanation ?? null);
+  const [severity, setSeverity] = useState<SeverityAssessment | null>(cached?.severity ?? null);
+  const [ticket, setTicket] = useState<TicketDraft | null>(cached?.ticket ?? null);
+  const [runbooks, setRunbooks] = useState<RunbookMatch[]>(cached?.runbooks ?? []);
 
   const [loadingExplanation, setLoadingExplanation] = useState(false);
   const [loadingSeverity, setLoadingSeverity] = useState(false);
   const [loadingTicket, setLoadingTicket] = useState(false);
   const [loadingRunbooks, setLoadingRunbooks] = useState(false);
-  const [hasFetched, setHasFetched] = useState(false);
+  const [hasFetched, setHasFetched] = useState(!!cached);
 
   const [activeTab, setActiveTab] = useState<"insights" | "chat">("insights");
   const [isMaximized, setIsMaximized] = useState(false);
@@ -63,29 +77,33 @@ export default function CopilotPanel({
     setLoadingTicket(true);
     setLoadingRunbooks(true);
 
+    const results: { explanation: Explanation | null; severity: SeverityAssessment | null; ticket: TicketDraft | null; runbooks: RunbookMatch[] } = {
+      explanation: null, severity: null, ticket: null, runbooks: [],
+    };
+
     copilotApi
       .explain(incident.id)
-      .then((data) => setExplanation(data))
+      .then((data) => { setExplanation(data); results.explanation = data; })
       .catch(() => setExplanation(null))
-      .finally(() => setLoadingExplanation(false));
+      .finally(() => { setLoadingExplanation(false); saveCache(results); });
 
     copilotApi
       .severity(incident.id)
-      .then((data) => setSeverity(data))
+      .then((data) => { setSeverity(data); results.severity = data; })
       .catch(() => setSeverity(null))
-      .finally(() => setLoadingSeverity(false));
+      .finally(() => { setLoadingSeverity(false); saveCache(results); });
 
     copilotApi
       .ticket(incident.id)
-      .then((data) => setTicket(data))
+      .then((data) => { setTicket(data); results.ticket = data; })
       .catch(() => setTicket(null))
-      .finally(() => setLoadingTicket(false));
+      .finally(() => { setLoadingTicket(false); saveCache(results); });
 
     copilotApi
       .runbooks(deviceType, faultType)
-      .then((data) => setRunbooks(data))
+      .then((data) => { setRunbooks(data); results.runbooks = data; })
       .catch(() => setRunbooks([]))
-      .finally(() => setLoadingRunbooks(false));
+      .finally(() => { setLoadingRunbooks(false); saveCache(results); });
   }, [incident.id, deviceType, faultType, hasFetched]);
 
   useEffect(() => {
@@ -132,7 +150,7 @@ export default function CopilotPanel({
   }
 
   const posStyle: React.CSSProperties = isMaximized
-    ? { position: "fixed", right: 0, top: 0, bottom: 0, width: "50vw", minWidth: 500, borderRadius: 0 }
+    ? { position: "fixed", inset: 0, width: "100%", height: "100%", borderRadius: 0, border: "none" }
     : pos
       ? { position: "fixed", left: pos.x, top: pos.y, right: "auto", bottom: "auto", height: pos.h }
       : { position: "fixed", right: 16, top: 16, bottom: 16 };
@@ -144,8 +162,8 @@ export default function CopilotPanel({
     <div
       ref={panelRef}
       style={{
-        width: isMaximized ? undefined : "min(480px, 33vw)",
-        minWidth: isMaximized ? undefined : 400,
+        width: isMaximized ? "100%" : "min(480px, 33vw)",
+        minWidth: isMaximized ? "100%" : 400,
         display: "flex",
         flexDirection: "column",
         background: "rgba(17, 24, 39, 0.85)",
@@ -208,16 +226,6 @@ export default function CopilotPanel({
             </div>
           </div>
           <div style={{ display: "flex", gap: 4 }}>
-            <HeaderBtn
-              onClick={onMinimize}
-              title="Minimize"
-              icon={<Minimize2 size={13} />}
-            />
-            <HeaderBtn
-              onClick={toggleMaximize}
-              title={isMaximized ? "Restore" : "Maximize"}
-              icon={<Maximize2 size={13} />}
-            />
             <HeaderBtn
               onClick={onClose}
               title="Close"

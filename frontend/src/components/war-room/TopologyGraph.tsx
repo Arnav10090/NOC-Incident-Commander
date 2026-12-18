@@ -198,25 +198,6 @@ function TopologyCanvas({
         defaultEdgeOptions={{ type: "default" }}
       >
         <Background color="#1E293B" gap={24} size={1} />
-        <Controls
-          showInteractive={false}
-          style={{
-            background: "#1C2333",
-            border: "1px solid #1E293B",
-            borderRadius: 4,
-          }}
-        />
-        <MiniMap
-          nodeColor={() => "#64748B"}
-          maskColor="rgba(7, 9, 15, 0.7)"
-          style={{
-            background: "#0B0F1A",
-            border: "1px solid #1E293B",
-            borderRadius: 4,
-            height: expanded ? 120 : 80,
-            width: expanded ? 180 : 120,
-          }}
-        />
         <PanToDevice deviceId={selectedDevice} />
       </ReactFlow>
     </ReactFlowProvider>

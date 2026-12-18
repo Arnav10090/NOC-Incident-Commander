@@ -1,15 +1,14 @@
 // ABOUTME: Scenario Lab page — visual test runner for root-cause engine scenarios.
-// ABOUTME: Split layout with scenario list (left) and detail/results panel (right).
+// ABOUTME: Header with stats + Run All, left panel scenario list, right panel detail/results.
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
-import { Play } from "lucide-react";
+import { Play, Loader2 } from "lucide-react";
 import type { Scenario } from "../types/scenario";
 import { scenariosApi } from "../lib/api";
 import { useScenarioResults } from "../hooks/useScenarioResults";
 import ScenarioList from "../components/scenario-lab/ScenarioList";
 import ScenarioDetail from "../components/scenario-lab/ScenarioDetail";
-import RunAllProgress from "../components/scenario-lab/RunAllProgress";
 
 export default function ScenarioLab() {
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
@@ -17,12 +16,6 @@ export default function ScenarioLab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [runAllRunning, setRunAllRunning] = useState(false);
-  const [runAllComplete, setRunAllComplete] = useState(false);
-  const [runAllSummary, setRunAllSummary] = useState<{
-    passed: number;
-    partial: number;
-    failed: number;
-  } | null>(null);
 
   const { results, updateOne, updateBatch } = useScenarioResults();
 
@@ -43,22 +36,10 @@ export default function ScenarioLab() {
 
   const handleRunAll = async () => {
     setRunAllRunning(true);
-    setRunAllComplete(false);
-    setRunAllSummary(null);
     setError(null);
     try {
       const allResults = await scenariosApi.runAll();
-      let passed = 0;
-      let partial = 0;
-      let failed = 0;
-      for (const r of allResults) {
-        if (r.top1_match) passed++;
-        else if (r.top3_match) partial++;
-        else failed++;
-      }
       updateBatch(allResults);
-      setRunAllSummary({ passed, partial, failed });
-      setRunAllComplete(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Run all failed");
     } finally {
@@ -66,9 +47,24 @@ export default function ScenarioLab() {
     }
   };
 
-  const selectedScenario =
-    scenarios.find((s) => s.id === selectedId) || null;
+  const handleNavigate = useCallback(
+    (direction: "prev" | "next") => {
+      if (!selectedId || scenarios.length === 0) return;
+      const idx = scenarios.findIndex((s) => s.id === selectedId);
+      if (idx === -1) return;
+      const newIdx = direction === "prev" ? Math.max(0, idx - 1) : Math.min(scenarios.length - 1, idx + 1);
+      setSelectedId(scenarios[newIdx].id);
+    },
+    [selectedId, scenarios],
+  );
+
+  const selectedScenario = scenarios.find((s) => s.id === selectedId) || null;
   const selectedResult = selectedId ? results.get(selectedId) || null : null;
+
+  const runCount = results.size;
+  const passedCount = Array.from(results.values()).filter((r) => r.top1_match).length;
+  const partialCount = Array.from(results.values()).filter((r) => !r.top1_match && r.top3_match).length;
+  const failedCount = Array.from(results.values()).filter((r) => !r.top1_match && !r.top3_match).length;
 
   return (
     <motion.div
@@ -95,68 +91,56 @@ export default function ScenarioLab() {
         }}
       >
         <div>
-          <h1
-            style={{
-              fontSize: 20,
-              fontWeight: 600,
-              color: "var(--text-primary)",
-              margin: 0,
-            }}
-          >
+          <h1 style={{ fontSize: 20, fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>
             Scenario Lab
           </h1>
           <span style={{ fontSize: 13, color: "var(--text-muted)" }}>
             {scenarios.length} test scenarios
-            {results.size > 0 && ` — ${results.size} executed`}
           </span>
         </div>
-        <button
-          onClick={handleRunAll}
-          disabled={runAllRunning || loading}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "8px 20px",
-            background:
-              runAllRunning || loading ? "var(--bg-overlay)" : "var(--info)",
-            color:
-              runAllRunning || loading
-                ? "var(--text-muted)"
-                : "var(--text-inverse)",
-            border: "none",
-            borderRadius: 4,
-            fontSize: 13,
-            fontWeight: 600,
-            cursor: runAllRunning || loading ? "not-allowed" : "pointer",
-            transition: "all 0.15s ease",
-          }}
-        >
-          <Play size={14} />
-          {runAllRunning ? "Running..." : "Run All"}
-        </button>
-      </div>
-
-      {/* Progress bar */}
-      <div style={{ padding: "0 24px" }}>
-        <RunAllProgress
-          running={runAllRunning}
-          complete={runAllComplete}
-          summary={runAllSummary || undefined}
-        />
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace" }}>
+            {runCount} / {scenarios.length} run
+            <span style={{ color: "var(--success)", marginLeft: 8 }}>{passedCount} passed</span>
+            <span style={{ color: "var(--warning)", marginLeft: 8 }}>{partialCount} partial</span>
+            <span style={{ color: "var(--critical)", marginLeft: 8 }}>{failedCount} failed</span>
+          </span>
+          <button
+            onClick={handleRunAll}
+            disabled={runAllRunning || loading}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "8px 20px",
+              background: runAllRunning || loading ? "var(--bg-overlay)" : "var(--info)",
+              color: runAllRunning || loading ? "var(--text-muted)" : "var(--text-inverse)",
+              border: "none",
+              borderRadius: 8,
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: runAllRunning || loading ? "not-allowed" : "pointer",
+              transition: "all 0.15s ease",
+            }}
+          >
+            {runAllRunning ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> : <Play size={14} />}
+            {runAllRunning ? "Running..." : "Run All"}
+          </button>
+        </div>
       </div>
 
       {/* Error */}
       {error && (
         <div
           style={{
-            margin: "0 24px 8px",
+            margin: "8px 24px 0",
             padding: "8px 16px",
             background: "var(--critical-muted)",
             border: "1px solid var(--critical)",
-            borderRadius: 4,
+            borderRadius: 8,
             color: "var(--critical)",
             fontSize: 13,
+            flexShrink: 0,
           }}
         >
           {error}
@@ -176,6 +160,7 @@ export default function ScenarioLab() {
           scenario={selectedScenario}
           result={selectedResult}
           onResultUpdate={updateOne}
+          onNavigate={handleNavigate}
         />
       </div>
     </motion.div>
