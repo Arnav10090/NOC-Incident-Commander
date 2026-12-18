@@ -18,10 +18,11 @@ export function Badge({ variant = "default", icon, className, children, ...props
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 py-[3px] rounded-md text-[11px] font-semibold uppercase tracking-[0.05em] border transition-colors",
+        "inline-flex items-center gap-1.5 rounded-md text-[11px] font-semibold uppercase tracking-[0.05em] border transition-colors",
         variants[variant],
         className,
       )}
+      style={{ padding: '6px 14px' }}
       {...props}
     >
       {icon}

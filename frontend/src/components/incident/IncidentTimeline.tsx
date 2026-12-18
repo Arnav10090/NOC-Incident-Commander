@@ -1,15 +1,13 @@
-// ABOUTME: Horizontal timeline showing incident lifecycle events with descriptions visible.
-// ABOUTME: Taller strip, timestamps readable at 11px, event descriptions shown inline.
+// ABOUTME: Horizontal incident timeline with colored track, event dots, and labels.
+// ABOUTME: Matches mockup — red start, blue middle, green/grey end, "Now" indicator.
 
 import type { TimelineEvent } from "../../types/incident";
-import { Card } from "../ui/card";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 
 function eventColor(type: string): string {
   switch (type) {
     case "storm_detected": return "#ef4444";
-    case "analysis_started":
-    case "analysis_complete": return "#3b82f6";
+    case "analysis_started": return "#3b82f6";
+    case "analysis_complete": return "#10b981";
     case "approved": return "#10b981";
     case "rejected": return "#ef4444";
     case "escalated": return "#f59e0b";
@@ -23,7 +21,16 @@ function formatTime(iso: string): string {
 }
 
 function formatLabel(type: string): string {
-  return type.replace(/_/g, " ");
+  const s = type.replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function elapsedSince(iso: string): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  if (h > 0) return `${h}h elapsed`;
+  return `${m}m elapsed`;
 }
 
 interface Props {
@@ -32,64 +39,61 @@ interface Props {
 
 export default function IncidentTimeline({ events }: Props) {
   return (
-    <Card data-testid="incident-timeline" className="flex-1 px-6 py-5 flex flex-col justify-center rounded-lg">
-      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] mb-4">
-        Incident Timeline
+    <div
+      data-testid="incident-timeline"
+      className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-default)]/25 px-6 py-5 flex-1"
+    >
+      <div className="flex items-center justify-between mb-5">
+        <h3 className="text-[14px] font-bold text-[var(--text-primary)]">Incident timeline</h3>
+        <span className="text-[11px] text-[var(--text-muted)]">All times UTC</span>
       </div>
 
       {events.length === 0 ? (
         <div className="text-[var(--text-muted)] text-[12px]">No events yet</div>
       ) : (
-        <TooltipProvider delayDuration={200}>
-          <div className="flex items-start relative">
-            {/* Track line */}
-            <div
-              className="absolute h-[2px] bg-[var(--border-default)]"
-              style={{ top: 6, left: 6, right: 30 }}
-            />
+        <div className="flex items-start relative">
+          {/* Track line */}
+          <div
+            className="absolute h-[3px] rounded-full"
+            style={{
+              top: 6,
+              left: 8,
+              right: 40,
+              background: "linear-gradient(to right, #ef4444 0%, #3b82f6 35%, #10b981 70%, #64748b 100%)",
+            }}
+          />
 
-            {events.map((evt) => (
-              <Tooltip key={evt.id}>
-                <TooltipTrigger asChild>
-                  <div className="flex-1 flex flex-col items-center relative min-w-[90px] cursor-default">
-                    {/* Dot with ring */}
-                    <div className="relative">
-                      <div
-                        className="w-3 h-3 rounded-full z-[1] relative ring-[3px] ring-[var(--bg-base)]"
-                        style={{ background: eventColor(evt.event_type) }}
-                      />
-                    </div>
-                    {/* Label */}
-                    <div className="text-[11px] text-[var(--text-secondary)] mt-2 text-center leading-tight capitalize font-medium">
-                      {formatLabel(evt.event_type)}
-                    </div>
-                    {/* Time */}
-                    <div className="font-mono text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
-                      {formatTime(evt.timestamp)}
-                    </div>
-                  </div>
-                </TooltipTrigger>
-                <TooltipContent side="top">
-                  <div className="font-medium text-[var(--text-primary)] mb-0.5 capitalize">
-                    {formatLabel(evt.event_type)}
-                  </div>
-                  <div className="text-[var(--text-secondary)]">{evt.description}</div>
-                  <div className="font-mono text-[var(--text-muted)] mt-1">{formatTime(evt.timestamp)}</div>
-                </TooltipContent>
-              </Tooltip>
-            ))}
-
-            {/* Now dot */}
-            <div className="flex flex-col items-center min-w-[44px]">
+          {events.map((evt) => (
+            <div key={evt.id} className="flex-1 flex flex-col items-center relative min-w-[100px]">
+              {/* Dot */}
               <div
-                className="w-3 h-3 rounded-full border-2 border-[var(--text-muted)] bg-transparent z-[1] ring-[3px] ring-[var(--bg-base)]"
-                style={{ animation: "pulse 2s infinite" }}
+                className="w-3.5 h-3.5 rounded-full z-[1] relative ring-[3px] ring-[var(--bg-surface)]"
+                style={{ background: eventColor(evt.event_type) }}
               />
-              <div className="text-[11px] text-[var(--text-muted)] mt-2 font-medium">now</div>
+              {/* Label */}
+              <div className="text-[12px] text-[var(--text-secondary)] mt-3 text-center leading-tight font-semibold">
+                {formatLabel(evt.event_type)}
+              </div>
+              {/* Time */}
+              <div className="font-mono text-[11px] text-[var(--text-muted)] mt-1 tabular-nums">
+                {formatTime(evt.timestamp)}
+              </div>
+            </div>
+          ))}
+
+          {/* Now dot */}
+          <div className="flex flex-col items-center min-w-[80px]">
+            <div
+              className="w-3.5 h-3.5 rounded-full border-2 border-[var(--text-muted)] bg-[var(--bg-surface)] z-[1] ring-[3px] ring-[var(--bg-surface)]"
+              style={{ animation: "pulse-border 2s infinite" }}
+            />
+            <div className="text-[12px] text-[var(--text-secondary)] mt-3 font-semibold">Now · awaiting review</div>
+            <div className="font-mono text-[11px] text-[var(--text-muted)] mt-1 italic">
+              {events.length > 0 ? elapsedSince(events[0].timestamp) : ""}
             </div>
           </div>
-        </TooltipProvider>
+        </div>
       )}
-    </Card>
+    </div>
   );
 }
