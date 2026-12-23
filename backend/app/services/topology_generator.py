@@ -4,9 +4,35 @@
 import uuid
 
 import networkx as nx
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas import DeviceStatus, DeviceType, LinkType
 from app.schemas.topology import Device, Link, Topology
+
+
+async def load_topology_graph(db: AsyncSession) -> nx.Graph:
+    """Load devices and links from the database and rebuild the NetworkX graph."""
+    from app.models.topology import DeviceModel, LinkModel
+
+    devices_result = await db.execute(select(DeviceModel))
+    devices = devices_result.scalars().all()
+    links_result = await db.execute(select(LinkModel))
+    links = links_result.scalars().all()
+
+    topo = Topology(
+        devices=[
+            Device(id=d.id, name=d.name, type=d.type, status=d.status,
+                   x=d.x, y=d.y, metadata=d.metadata_ or {})
+            for d in devices
+        ],
+        links=[
+            Link(id=lk.id, source_id=lk.source_id, target_id=lk.target_id,
+                 type=lk.type, status=lk.status)
+            for lk in links
+        ],
+    )
+    return schema_to_topology(topo)
 
 
 def _make_id() -> str:

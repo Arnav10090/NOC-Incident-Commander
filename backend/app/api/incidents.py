@@ -11,37 +11,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.alarm import AlarmModel, AlarmStormModel
 from app.models.incident import CandidateModel, IncidentModel, TimelineEventModel
-from app.models.topology import DeviceModel, LinkModel
 from app.schemas import IncidentStatus
 from app.schemas.alarm import Alarm
 from app.schemas.incident import Candidate, Incident, IncidentCreate, SignalScores, TimelineEvent
-from app.schemas.topology import Device, Link, Topology
 from app.services.rca_engine import analyze_storm
-from app.services.topology_generator import schema_to_topology
+from app.services.topology_generator import load_topology_graph
 
 router = APIRouter()
 
 
 async def _load_topology_graph(db: AsyncSession):
-    """Rebuild NetworkX graph from DB."""
-    devices_result = await db.execute(select(DeviceModel))
-    devices = devices_result.scalars().all()
-    links_result = await db.execute(select(LinkModel))
-    links = links_result.scalars().all()
-
-    topo = Topology(
-        devices=[
-            Device(id=d.id, name=d.name, type=d.type, status=d.status,
-                   x=d.x, y=d.y, metadata=d.metadata_ or {})
-            for d in devices
-        ],
-        links=[
-            Link(id=lk.id, source_id=lk.source_id, target_id=lk.target_id,
-                 type=lk.type, status=lk.status)
-            for lk in links
-        ],
-    )
-    return schema_to_topology(topo)
+    """Delegate to the extracted public function in topology_generator."""
+    return await load_topology_graph(db)
 
 
 def _add_timeline_event(db: AsyncSession, incident_id: str, event_type: str,
@@ -220,6 +201,13 @@ async def _transition(incident_id: str, new_status: IncidentStatus,
     _add_timeline_event(db, incident_id, new_status.value,
                         f"Incident {new_status.value}")
     await db.commit()
+
+    if new_status in (IncidentStatus.APPROVED, IncidentStatus.REJECTED):
+        try:
+            from app.services.escalation_retrier import cancel_retries_for_incident
+            await cancel_retries_for_incident(incident_id, db)
+        except Exception:
+            pass
 
     cands = await db.execute(
         select(CandidateModel).where(CandidateModel.incident_id == incident_id)

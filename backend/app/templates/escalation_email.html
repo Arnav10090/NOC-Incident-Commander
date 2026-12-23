@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NOC Incident Commander - Escalation Alert</title>
+</head>
+<body style="margin:0;padding:0;font-family:'Segoe UI',Helvetica,Arial,sans-serif;background-color:#1a1a2e;color:#e0e0e0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#1a1a2e;">
+    <tr>
+      <td align="center" style="padding:24px 16px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#16213e;border-radius:8px;overflow:hidden;">
+
+          <!-- Header -->
+          <tr>
+            <td style="background-color:#0f3460;padding:24px 32px;text-align:center;">
+              <h1 style="margin:0;font-size:22px;font-weight:700;color:#e94560;letter-spacing:0.5px;">
+                NOC Incident Commander
+              </h1>
+              <p style="margin:8px 0 0;font-size:14px;color:#a0a0c0;">Escalation Alert</p>
+            </td>
+          </tr>
+
+          <!-- Greeting -->
+          <tr>
+            <td style="padding:24px 32px 8px;">
+              <p style="margin:0;font-size:16px;color:#e0e0e0;">
+                Hello <strong>{{ engineer_name }}</strong>,
+              </p>
+              <p style="margin:12px 0 0;font-size:14px;color:#b0b0d0;">
+                You have been assigned <strong>{{ groups|length }}</strong> incident group{{ 's' if groups|length != 1 else '' }} requiring your attention.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Per-group sections -->
+          {% for group in groups %}
+          <tr>
+            <td style="padding:16px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#1a1a3e;border-radius:6px;border-left:4px solid {% if group.severity == 'critical' %}#e94560{% elif group.severity == 'major' %}#f5a623{% elif group.severity == 'warning' %}#f7dc6f{% else %}#7fb3d8{% endif %};overflow:hidden;">
+
+                <!-- Group header -->
+                <tr>
+                  <td style="padding:16px 20px 8px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                      <tr>
+                        <td>
+                          <span style="display:inline-block;padding:3px 10px;border-radius:3px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:#fff;background-color:{% if group.severity == 'critical' %}#e94560{% elif group.severity == 'major' %}#f5a623{% elif group.severity == 'warning' %}#c8a415{% else %}#5a8aad{% endif %};">
+                            {{ group.severity }}
+                          </span>
+                          <span style="margin-left:12px;font-size:15px;font-weight:600;color:#e0e0e0;">
+                            {{ group.category|capitalize }} Issue
+                          </span>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Root cause + device count -->
+                <tr>
+                  <td style="padding:4px 20px 12px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                      <tr>
+                        <td style="font-size:13px;color:#a0a0c0;">
+                          {% if group.root_cause_id %}
+                          Root cause: <strong style="color:#e0e0e0;">{{ group.root_cause_id }}</strong>
+                          {% if group.root_cause_confidence %}
+                            <span style="color:#7fb3d8;">({{ group.root_cause_confidence }}% confidence)</span>
+                          {% endif %}
+                          <br>
+                          {% endif %}
+                          Affected devices: <strong style="color:#e0e0e0;">{{ group.device_count }}</strong>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Incident table -->
+                {% if group.incidents %}
+                <tr>
+                  <td style="padding:0 20px 12px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+                      <tr>
+                        <td style="padding:6px 8px;font-size:11px;font-weight:700;color:#a0a0c0;text-transform:uppercase;border-bottom:1px solid #2a2a4e;">ID</td>
+                        <td style="padding:6px 8px;font-size:11px;font-weight:700;color:#a0a0c0;text-transform:uppercase;border-bottom:1px solid #2a2a4e;">Devices</td>
+                        <td style="padding:6px 8px;font-size:11px;font-weight:700;color:#a0a0c0;text-transform:uppercase;border-bottom:1px solid #2a2a4e;">Alarm Type</td>
+                      </tr>
+                      {% for inc in group.incidents %}
+                      <tr>
+                        <td style="padding:6px 8px;font-size:13px;color:#e0e0e0;border-bottom:1px solid #2a2a4e;">{{ inc.id }}</td>
+                        <td style="padding:6px 8px;font-size:13px;color:#b0b0d0;border-bottom:1px solid #2a2a4e;">{{ inc.devices|join(', ') }}</td>
+                        <td style="padding:6px 8px;font-size:13px;color:#b0b0d0;border-bottom:1px solid #2a2a4e;">{{ inc.alarm_type }}</td>
+                      </tr>
+                      {% endfor %}
+                    </table>
+                  </td>
+                </tr>
+                {% endif %}
+
+                <!-- Recommended actions -->
+                {% if group.recommended_actions %}
+                <tr>
+                  <td style="padding:0 20px 12px;">
+                    <p style="margin:0 0 6px;font-size:12px;font-weight:700;color:#a0a0c0;text-transform:uppercase;">Recommended Actions</p>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                      {% for action in group.recommended_actions %}
+                      <tr>
+                        <td style="padding:2px 0;font-size:13px;color:#b0b0d0;">
+                          {{ loop.index }}. {{ action }}
+                        </td>
+                      </tr>
+                      {% endfor %}
+                    </table>
+                  </td>
+                </tr>
+                {% endif %}
+
+                <!-- Dashboard link -->
+                {% if group.dashboard_url %}
+                <tr>
+                  <td style="padding:0 20px 16px;">
+                    <a href="{{ group.dashboard_url }}" style="display:inline-block;padding:8px 20px;background-color:#0f3460;color:#7fb3d8;text-decoration:none;border-radius:4px;font-size:13px;font-weight:600;">
+                      Open in Dashboard
+                    </a>
+                  </td>
+                </tr>
+                {% endif %}
+
+              </table>
+            </td>
+          </tr>
+          {% endfor %}
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:24px 32px;border-top:1px solid #2a2a4e;text-align:center;">
+              <p style="margin:0;font-size:12px;color:#707090;">
+                This is an automated notification from NOC Incident Commander.
+              </p>
+              <p style="margin:6px 0 0;font-size:11px;color:#505070;">
+                Generated at {{ timestamp }}
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

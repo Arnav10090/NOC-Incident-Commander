@@ -11,6 +11,7 @@ class DeviceType(str, Enum):
     SERVER = "server"
     POWER_FEED = "power_feed"
     DUCT = "duct"
+    FIREWALL = "firewall"
 
 
 class DeviceStatus(str, Enum):
@@ -40,3 +41,29 @@ class IncidentStatus(str, Enum):
     APPROVED = "approved"
     REJECTED = "rejected"
     ESCALATED = "escalated"
+
+
+class ExpertiseCategory(str, Enum):
+    ROUTING = "routing"
+    SWITCHING = "switching"
+    OPTICAL = "optical"
+    SERVERS = "servers"
+    FIREWALL = "firewall"
+    POWER = "power"
+    INFRASTRUCTURE = "infrastructure"
+
+
+class EscalationGroupStatus(str, Enum):
+    PENDING = "pending"
+    NOTIFIED = "notified"
+    ESCALATED = "escalated"
+    RESOLVED = "resolved"
+
+
+class EscalationCallStatus(str, Enum):
+    INITIATED = "initiated"
+    RINGING = "ringing"
+    COMPLETED = "completed"
+    NO_ANSWER = "no-answer"
+    BUSY = "busy"
+    FAILED = "failed"
