@@ -31,3 +31,6 @@ api_router.include_router(scenarios_router, prefix="/scenarios", tags=["scenario
 
 from app.api.evaluation import router as evaluation_router
 api_router.include_router(evaluation_router, prefix="/evaluation", tags=["evaluation"])
+
+from app.api.escalation import router as escalation_router
+api_router.include_router(escalation_router, prefix="/escalation", tags=["escalation"])

@@ -1,0 +1,667 @@
+{
+	"info": {
+		"name": "NOC Incident Commander - Feature E (Escalation)",
+		"description": "Feature E: Automated escalation system with engineer management, shift scheduling, incident grouping, voice calls (Twilio + ElevenLabs), and email notifications (SendGrid).\n\nRun requests in order: Config → Engineers → Shifts → Trigger → Check Results.\n\nSet base_url variable to http://localhost:8000/api",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8000/api"
+		},
+		{
+			"key": "engineer_id",
+			"value": "",
+			"description": "Captured from Create Engineer response"
+		},
+		{
+			"key": "engineer_id_2",
+			"value": ""
+		},
+		{
+			"key": "shift_id",
+			"value": ""
+		},
+		{
+			"key": "group_id",
+			"value": ""
+		}
+	],
+	"item": [
+		{
+			"name": "1. Config",
+			"item": [
+				{
+					"name": "Get Config (creates default)",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/escalation/config",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "config"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Has config fields', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('window_interval_min');",
+									"    pm.expect(json).to.have.property('retry_interval_min');",
+									"    pm.expect(json).to.have.property('max_retries');",
+									"    pm.expect(json).to.have.property('is_enabled');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Enable Escalation Config",
+					"request": {
+						"method": "PUT",
+						"url": {
+							"raw": "{{base_url}}/escalation/config",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "config"]
+						},
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"is_enabled\": true,\n    \"window_interval_min\": 5,\n    \"retry_interval_min\": 3,\n    \"max_retries\": 5\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Config enabled', function () {",
+									"    pm.expect(pm.response.json().is_enabled).to.eql(true);",
+									"    pm.expect(pm.response.json().window_interval_min).to.eql(5);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "2. Engineers",
+			"item": [
+				{
+					"name": "Create Engineer - Ravi (Routing)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/escalation/engineers",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "engineers"]
+						},
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Ravi Kumar\",\n    \"phone\": \"+911111111111\",\n    \"email\": \"ravi.kumar@perficient.com\",\n    \"expertise\": [\"routing\", \"switching\"],\n    \"emergency_contact\": \"+919999999999\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.test('Engineer created', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json.name).to.eql('Ravi Kumar');",
+									"    pm.expect(json.expertise).to.include('routing');",
+									"});",
+									"if (pm.response.code === 201) {",
+									"    pm.collectionVariables.set('engineer_id', pm.response.json().id);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create Engineer - Priya (Firewall)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/escalation/engineers",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "engineers"]
+						},
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Priya Sharma\",\n    \"phone\": \"+912222222222\",\n    \"email\": \"priya.sharma@perficient.com\",\n    \"expertise\": [\"firewall\", \"switching\"],\n    \"emergency_contact\": \"+918888888888\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"if (pm.response.code === 201) {",
+									"    pm.collectionVariables.set('engineer_id_2', pm.response.json().id);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create Engineer - Invalid Expertise",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/escalation/engineers",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "engineers"]
+						},
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Bad Engineer\",\n    \"phone\": \"+910000000000\",\n    \"email\": \"bad@test.com\",\n    \"expertise\": [\"pizza\"],\n    \"emergency_contact\": \"+910000000001\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 422 - invalid expertise rejected', function () {",
+									"    pm.response.to.have.status(422);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "List Engineers",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/escalation/engineers",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "engineers"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Returns array', function () {",
+									"    pm.expect(pm.response.json()).to.be.an('array');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Engineer by ID",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/escalation/engineers/{{engineer_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "engineers", "{{engineer_id}}"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Correct engineer', function () {",
+									"    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('engineer_id'));",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Update Engineer Phone",
+					"request": {
+						"method": "PUT",
+						"url": {
+							"raw": "{{base_url}}/escalation/engineers/{{engineer_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "engineers", "{{engineer_id}}"]
+						},
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"phone\": \"+918329846328\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Phone updated', function () {",
+									"    pm.expect(pm.response.json().phone).to.eql('+918329846328');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "3. Shifts",
+			"item": [
+				{
+					"name": "Create Shift - Ravi Monday",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/escalation/shifts",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "shifts"]
+						},
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"engineer_id\": \"{{engineer_id}}\",\n    \"day_of_week\": 0,\n    \"start_time\": \"00:00\",\n    \"end_time\": \"23:59\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"if (pm.response.code === 201) {",
+									"    pm.collectionVariables.set('shift_id', pm.response.json().id);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create Shift - Invalid Times",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/escalation/shifts",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "shifts"]
+						},
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"engineer_id\": \"{{engineer_id}}\",\n    \"day_of_week\": 0,\n    \"start_time\": \"18:00\",\n    \"end_time\": \"06:00\"\n}"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 422 - start > end rejected', function () {",
+									"    pm.response.to.have.status(422);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "List All Shifts",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/escalation/shifts",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "shifts"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Current On-Shift Engineers",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/escalation/shifts/current",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "shifts", "current"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Returns array of engineers', function () {",
+									"    pm.expect(pm.response.json()).to.be.an('array');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Validate Shift Coverage",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/escalation/shifts/validate",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "shifts", "validate"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Has valid and gaps fields', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('valid');",
+									"    pm.expect(json).to.have.property('gaps');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "4. Trigger Escalation",
+			"item": [
+				{
+					"name": "Trigger - Simulation Mode",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/escalation/trigger?simulate=true",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "trigger"],
+							"query": [
+								{ "key": "simulate", "value": "true" }
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Simulation response', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('window_id');",
+									"    pm.expect(json).to.have.property('groups_created');",
+									"    pm.expect(json).to.have.property('engineers_notified');",
+									"    pm.expect(json.simulation).to.eql(true);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Trigger - Real Mode (makes calls + sends emails)",
+					"request": {
+						"method": "POST",
+						"url": {
+							"raw": "{{base_url}}/escalation/trigger",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "trigger"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Real trigger response', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('window_id');",
+									"    pm.expect(json.simulation).to.eql(false);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "5. Check Results",
+			"item": [
+				{
+					"name": "List Escalation Groups",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/escalation/groups",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "groups"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Returns array of groups', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.be.an('array');",
+									"});",
+									"if (pm.response.json().length > 0) {",
+									"    pm.collectionVariables.set('group_id', pm.response.json()[0].id);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get Group Detail",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/escalation/groups/{{group_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "groups", "{{group_id}}"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Has group fields', function () {",
+									"    var json = pm.response.json();",
+									"    pm.expect(json).to.have.property('incident_ids');",
+									"    pm.expect(json).to.have.property('engineer_id');",
+									"    pm.expect(json).to.have.property('status');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "List All Call Logs",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/escalation/calls",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "calls"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Returns array of calls', function () {",
+									"    pm.expect(pm.response.json()).to.be.an('array');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "6. Cleanup",
+			"item": [
+				{
+					"name": "Soft Delete Engineer",
+					"request": {
+						"method": "DELETE",
+						"url": {
+							"raw": "{{base_url}}/escalation/engineers/{{engineer_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "engineers", "{{engineer_id}}"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Engineer deactivated', function () {",
+									"    pm.expect(pm.response.json().is_active).to.eql(false);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Delete Shift",
+					"request": {
+						"method": "DELETE",
+						"url": {
+							"raw": "{{base_url}}/escalation/shifts/{{shift_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["escalation", "shifts", "{{shift_id}}"]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

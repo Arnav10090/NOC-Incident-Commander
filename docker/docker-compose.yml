@@ -20,6 +20,15 @@ services:
       PORTKEY_API_KEY: ${PORTKEY_API_KEY:-}
       PORTKEY_BASE_URL: ${PORTKEY_BASE_URL:-https://portkeygateway.perficient.com/v1}
       PORTKEY_MODEL: ${PORTKEY_MODEL:-@dsvertex/anthropic.claude-haiku-4-5@20251001}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_PHONE_NUMBER: ${TWILIO_PHONE_NUMBER:-}
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      SENDGRID_FROM_EMAIL: ${SENDGRID_FROM_EMAIL:-}
+      ESCALATION_ENABLED: ${ESCALATION_ENABLED:-false}
+      ESCALATION_BASE_URL: ${ESCALATION_BASE_URL:-http://localhost:8000}
     volumes:
       - ../backend:/code
       - ../scenarios:/scenarios
